@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#cfe8dc">
+<title>Komorebi · Hutan Rasa</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#24392b;background:#cfe8dc}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.glass{background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.6);box-shadow:0 6px 24px rgba(40,70,50,.15)}
+#top{position:fixed;top:0;left:0;right:0;padding:max(12px,env(safe-area-inset-top)) 14px 0;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:2}
+#brand{padding:8px 14px;border-radius:16px}
+#brand h1{margin:0;font-size:20px;letter-spacing:.5px}
+#brand h1 small{font-weight:400;font-size:12px;opacity:.6;margin-left:6px}
+#brand p{margin:2px 0 0;font-size:12px;opacity:.75}
+#brand .cnt{font-weight:600;font-size:13px;margin-top:4px}
+#tools{display:flex;gap:8px}
+.round{pointer-events:auto;width:42px;height:42px;border-radius:50%;border:0;font-size:18px;cursor:pointer}
+#bottom{position:fixed;left:0;right:0;bottom:0;padding:0 14px max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;z-index:2}
+#chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.chip{padding:4px 10px;border-radius:999px;font-size:13px}
+#plantBtn{pointer-events:auto;border:0;border-radius:999px;padding:14px 30px;font-size:16px;font-weight:600;color:#fff;background:linear-gradient(135deg,#4caf6e,#2f8f5a);box-shadow:0 8px 20px rgba(47,143,90,.4);cursor:pointer}
+#empty{position:fixed;left:0;right:0;top:42%;text-align:center;padding:0 34px;font-size:14px;opacity:.85;pointer-events:none;z-index:1}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);padding:10px 16px;border-radius:14px;font-size:13px;opacity:0;transition:opacity .4s;pointer-events:none;z-index:20;text-align:center;max-width:86%}
+#toast.on{opacity:1}
+#shade{position:fixed;inset:0;background:rgba(20,40,30,.3);opacity:0;pointer-events:none;transition:opacity .25s;z-index:9}
+#shade.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:90%;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px max(20px,env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s ease;z-index:10;background:rgba(255,255,255,.97);box-shadow:0 -8px 30px rgba(0,0,0,.15)}
+.sheet.open{transform:none}
+.sheet h2{margin:0 0 6px;font-size:18px}
+.sheet p{margin:6px 0;font-size:14px;line-height:1.5}
+.lbl{font-size:13px;font-weight:600;margin-top:10px;opacity:.8}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 6px}
+.opt{border:2px solid transparent;background:#eef5f0;border-radius:14px;padding:10px 4px;text-align:center;font-size:13px;cursor:pointer;user-select:none}
+.opt b{display:block;font-size:24px;font-weight:400;margin-bottom:2px}
+.opt.sel{border-color:#2f8f5a;background:#dff2e6}
+textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;font:inherit;font-size:14px;resize:none;height:64px;margin-top:6px}
+.btn{width:100%;border:0;border-radius:14px;padding:13px;font-size:15px;font-weight:600;margin-top:10px;cursor:pointer}
+.primary{background:#2f8f5a;color:#fff}
+.primary:disabled{opacity:.4}
+.soft{background:#e6efe8;color:#24392b}
+.danger{background:#fbe4e1;color:#a33}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="top">
+  <div id="brand" class="glass">
+    <h1>Komorebi<small>木漏れ日</small></h1>
+    <p>Semua perasaanmu punya tempat di sini 🌿</p>
+    <div class="cnt" id="count">🌳 0 pohon</div>
+  </div>
+  <div id="tools">
+    <button class="round glass" id="centerBtn" title="Pusatkan hutan">🎯</button>
+    <button class="round glass" id="menuBtn" title="Cadangan">💾</button>
+  </div>
+</div>
+
+<div id="empty">Hutanmu masih kosong.<br>Tanam pohon pertamamu kapan pun kamu siap 🌱</div>
+
+<div id="bottom">
+  <div id="chips"></div>
+  <button id="plantBtn">🌱 Tanam pohon</button>
+</div>
+
+<div id="toast" class="glass"></div>
+<div id="shade"></div>
+
+<div id="plantSheet" class="sheet">
+  <h2>Tanam pohon baru</h2>
+  <div class="lbl">1. Pilih pohonmu</div>
+  <div id="treeGrid" class="grid"></div>
+  <div class="lbl">2. Apa yang kamu rasakan?</div>
+  <div id="emoGrid" class="grid"></div>
+  <div class="lbl">3. Catatan (boleh dikosongkan)</div>
+  <textarea id="note" maxlength="140" placeholder="Kenapa perasaan ini muncul?"></textarea>
+  <button id="doPlant" class="btn primary" disabled>🌱 Tanam</button>
+  <button class="btn soft" data-close>Batal</button>
+</div>
+
+<div id="infoSheet" class="sheet">
+  <h2 id="infoTitle"></h2>
+  <p id="infoDate" style="opacity:.65;font-size:13px"></p>
+  <p id="infoNote"></p>
+  <button id="delTree" class="btn danger">Hapus pohon ini</button>
+  <button class="btn soft" data-close>Tutup</button>
+</div>
+
+<div id="menuSheet" class="sheet">
+  <h2>Cadangan hutan</h2>
+  <p>Hutanmu tersimpan di HP ini saja. Simpan cadangan supaya hutanmu aman kalau ganti HP atau data browser terhapus.</p>
+  <button id="exportBtn" class="btn primary">💾 Simpan cadangan hutan</button>
+  <button id="importBtn" class="btn soft">📂 Pulihkan hutan</button>
+  <input id="importFile" type="file" accept=".json,application/json" hidden>
+  <button id="clearBtn" class="btn danger">Hapus semua pohon</button>
+  <button class="btn soft" data-close>Tutup</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+var KEY='komorebi_forest_v1';
+var DEF_SKY=0xcfe8dc;
+
+var TREES={
+  pinus:{n:'Pinus',e:'🌲',tint:0x2f7d4a},
+  sakura:{n:'Sakura',e:'🌸',tint:0xf4a6c0},
+  ek:{n:'Ek',e:'🌳',tint:0x4f9a3a},
+  palem:{n:'Palem',e:'🌴',tint:0x3fae5a},
+  bambu:{n:'Bambu',e:'🎋',tint:0x8cc152},
+  willow:{n:'Willow',e:'🌿',tint:0x7fbf7a}
+};
+var EMO={
+  marah:{n:'Marah',e:'🔥',leaf:0xe8452c,leaf2:0xff9a3c,trunk:0x5a2a20,sc:1,droop:0,lean:0,fx:'ember',spike:1,sky:0xf2b8a0},
+  sedih:{n:'Sedih',e:'💧',leaf:0x7fa6d6,leaf2:0xa9c4e8,trunk:0x4a5568,sc:1,droop:1,lean:0,fx:'rain',sky:0x9fb4c9},
+  kecewa:{n:'Kecewa',e:'🍂',leaf:0x8e7fa3,leaf2:0x6e6a78,trunk:0x4b4453,sc:.9,droop:.5,lean:0,fx:'fall',sky:0xb7aec0},
+  cape:{n:'Capek',e:'🥱',leaf:0x9aa08a,leaf2:0x7d8270,trunk:0x6b6458,sc:.75,droop:.3,lean:.28,fx:'dust',sky:0xc8c4b4},
+  kesel:{n:'Kesel',e:'😤',leaf:0xc9cf4a,leaf2:0xa3b83a,trunk:0x5d4a2e,sc:1,droop:0,lean:0,fx:'steam',sky:0xe0dfa0},
+  senang:{n:'Senang',e:'😊',leaf:0x5fcf6a,leaf2:0xffd84a,trunk:0x7a5230,sc:1.1,droop:0,lean:0,fx:'butterfly',sky:0xbfe8f7}
+};
+
+/* ---------- util ---------- */
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function mix(a,b,t){return new THREE.Color(a).lerp(new THREE.Color(b),t);}
+function cyl(rt,rb,h,s){return new THREE.CylinderGeometry(rt,rb,h,s||6);}
+function ico(r,d){return new THREE.IcosahedronGeometry(r,d||0);}
+function easeOutBack(x){var c1=1.70158,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2);}
+function rngFrom(seed){
+  var a=Math.floor(seed*4294967296)>>>0;
+  return function(){
+    a=(a+0x6D2B79F5)|0;
+    var t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return((t^t>>>14)>>>0)/4294967296;
+  };
+}
+
+/* ---------- data ---------- */
+function clean(s){
+  var out={v:1,nextIdx:0,trees:[]};
+  (s.trees||[]).forEach(function(r){
+    if(!r||!TREES[r.type]||!EMO[r.emo])return;
+    out.trees.push({
+      id:String(r.id||Math.random().toString(36).slice(2)).slice(0,24),
+      type:r.type,emo:r.emo,
+      note:String(r.note||'').slice(0,140),
+      date:isNaN(Date.parse(r.date))?new Date().toISOString():r.date,
+      seed:(+r.seed>0&&+r.seed<1)?+r.seed:Math.random(),
+      x:isFinite(+r.x)?+r.x:0,
+      z:isFinite(+r.z)?+r.z:0
+    });
+  });
+  out.nextIdx=Math.max(+s.nextIdx||0,out.trees.length);
+  return out;
+}
+function load(){
+  try{
+    var s=JSON.parse(localStorage.getItem(KEY));
+    if(s&&Array.isArray(s.trees))return clean(s);
+  }catch(e){}
+  return{v:1,nextIdx:0,trees:[]};
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+var state=load();
+
+/* ---------- scene ---------- */
+var canvas=document.getElementById('c');
+var renderer;
+try{
+  renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});
+}catch(e){
+  document.body.innerHTML='<p style="padding:30px;font-family:sans-serif">Browser ini belum mendukung 3D (WebGL). Coba buka lewat Chrome ya 🌿</p>';
+  return;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+var scene=new THREE.Scene();
+scene.background=new THREE.Color(DEF_SKY);
+scene.fog=new THREE.Fog(DEF_SKY,25,85);
+var camera=new THREE.PerspectiveCamera(50,1,.1,250);
+scene.add(new THREE.HemisphereLight(0xffffff,0x6b8f6b,.85));
+var sun=new THREE.DirectionalLight(0xfff1c9,.9);
+sun.position.set(8,14,6);
+scene.add(sun);
+var ground=new THREE.Mesh(new THREE.CircleGeometry(130,48),new THREE.MeshLambertMaterial({color:0x86b86f}));
+ground.rotation.x=-Math.PI/2;
+scene.add(ground);
+var forest=new THREE.Group();
+scene.add(forest);
+var fxList=[];
+
+function resize(){
+  var w=window.innerWidth,h=window.innerHeight;
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',resize);
+resize();
+
+/* debu cahaya (suasana komorebi) */
+var dN=70,dBase=[],dPos=new Float32Array(dN*3);
+for(var di=0;di<dN;di++){
+  var da=Math.random()*6.283,dr=Math.random()*26;
+  dBase.push([Math.cos(da)*dr,1+Math.random()*4,Math.sin(da)*dr]);
+}
+var dGeo=new THREE.BufferGeometry();
+dGeo.setAttribute('position',new THREE.BufferAttribute(dPos,3));
+var dust=new THREE.Points(dGeo,new THREE.PointsMaterial({color:0xfff2b0,size:.14,transparent:true,opacity:.75,depthWrite:false}));
+dust.frustumCulled=false;
+scene.add(dust);
+
+/* ---------- membangun pohon ---------- */
+function build(type,ek,rng){
+  var E=EMO[ek],Tt=TREES[type];
+  var root=new THREE.Group(),g=new THREE.Group();
+  root.add(g);
+  var trunkM=new THREE.MeshLambertMaterial({color:mix(E.trunk,type==='bambu'?0x7a9a3e:0x6b4a2f,.35),flatShading:true});
+  var leafM=new THREE.MeshLambertMaterial({color:mix(E.leaf,Tt.tint,.3),flatShading:true});
+  var leafM2=new THREE.MeshLambertMaterial({color:mix(E.leaf2,Tt.tint,.3),flatShading:true});
+  function add(geo,mat,x,y,z){var m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);g.add(m);return m;}
+  var topY=3,rad=1,i,k;
+
+  if(type==='pinus'){
+    add(cyl(.12,.2,1.3),trunkM,0,.65,0);
+    for(i=0;i<4;i++)add(new THREE.ConeGeometry(1.05-i*.2,1,7),i%2?leafM2:leafM,0,1.2+i*.65,0);
+    topY=3.2;rad=.9;
+  }else if(type==='sakura'){
+    add(cyl(.14,.22,1.4),trunkM,0,.7,0);
+    var b1=add(cyl(.06,.1,.9),trunkM,.3,1.6,0);b1.rotation.z=-.6;
+    var b2=add(cyl(.06,.1,.9),trunkM,-.3,1.55,0);b2.rotation.z=.6;
+    add(ico(.9,1),leafM,0,2.2,0);
+    add(ico(.7,1),leafM2,.7,1.9,.2);
+    add(ico(.7,1),leafM2,-.7,1.95,-.1);
+    add(ico(.6,1),leafM,.1,2.7,.3);
+    topY=2.7;rad=1.2;
+  }else if(type==='ek'){
+    add(cyl(.2,.3,1.4),trunkM,0,.7,0);
+    add(ico(1.1,1),leafM,0,2.2,0);
+    add(ico(.85,1),leafM2,.8,1.9,.3);
+    add(ico(.85,1),leafM2,-.8,1.95,-.2);
+    add(ico(.8,1),leafM,.1,2.8,-.3);
+    topY=3;rad=1.5;
+  }else if(type==='palem'){
+    for(i=0;i<4;i++){
+      var seg=add(cyl(.1,.14,.8),trunkM,i*i*.07,.4+i*.72,0);
+      seg.rotation.z=-i*.07;
+    }
+    for(k=0;k<7;k++){
+      var pv=new THREE.Group();
+      pv.position.set(.63,3,0);
+      pv.rotation.y=k/7*6.283;
+      var fr=new THREE.Mesh(new THREE.ConeGeometry(.16,1.5,4),k%2?leafM2:leafM);
+      fr.scale.z=.35;
+      fr.position.set(.65,-.1,0);
+      fr.rotation.z=-Math.PI/2-.45;
+      pv.add(fr);
+      g.add(pv);
+    }
+    topY=3.2;rad=1.2;
+  }else if(type==='bambu'){
+    [[0,0,2.7],[.4,.25,2.2],[-.35,.3,3.0]].forEach(function(c){
+      var h=c[2];
+      var m=add(cyl(.065,.08,h),trunkM,c[0],h/2,c[1]);
+      m.rotation.z=-c[0]*.08;
+      add(ico(.3,0),leafM,c[0],h+.05,c[1]).scale.set(1.4,.7,1.4);
+      add(ico(.22,0),leafM2,c[0]+.18,h*.62,c[1]).scale.set(1.5,.6,1);
+      add(ico(.22,0),leafM2,c[0]-.18,h*.78,c[1]+.1).scale.set(1.5,.6,1);
+    });
+    topY=3;rad=.9;
+  }else{ /* willow */
+    add(cyl(.15,.25,1.5),trunkM,0,.75,0);
+    add(ico(1.1,1),leafM,0,2.3,0).scale.y=.75;
+    for(k=0;k<16;k++){
+      var a=k/16*6.283,rr=.95+rng()*.15;
+      var st=add(new THREE.ConeGeometry(.09,1.5+rng()*.5,4),k%2?leafM2:leafM,Math.cos(a)*rr,1.55,Math.sin(a)*rr);
+      st.rotation.x=Math.PI;
+    }
+    topY=3;rad=1.2;
+  }
+
+  /* daun menjuntai (sedih / kecewa / capek) */
+  var n=Math.round(E.droop*10);
+  for(i=0;i<n;i++){
+    var aa=rng()*6.283,r2=rad*(.5+.4*rng());
+    var c=add(new THREE.ConeGeometry(.07,1.1,4),leafM2,Math.cos(aa)*r2,topY-1,Math.sin(aa)*r2);
+    c.rotation.x=Math.PI;
+  }
+  /* duri (marah) */
+  if(E.spike){
+    var sm=new THREE.MeshLambertMaterial({color:0x7a1f14,flatShading:true});
+    for(i=0;i<8;i++){
+      var sa=i/8*6.283+rng()*.4;
+      var sp=add(new THREE.ConeGeometry(.12,.6,4),sm,Math.cos(sa)*rad*.95,topY-.9+rng()*.6,Math.sin(sa)*rad*.95);
+      sp.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(Math.cos(sa),.4,Math.sin(sa)).normalize());
+    }
+  }
+  /* bayangan */
+  var sh=new THREE.Mesh(new THREE.CircleGeometry(1.2,18),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.18,depthWrite:false}));
+  sh.rotation.x=-Math.PI/2;sh.position.y=.02;
+  root.add(sh);
+
+  g.rotation.z=E.lean?(rng()<.5?-1:1)*E.lean:0;
+  root.rotation.y=rng()*6.283;
+
+  var fx=null;
+  if(E.fx){fx=makeFx(E.fx,rng);root.add(fx.pts);}
+  return{root:root,base:E.sc*(.9+rng()*.2),fx:fx,shake:ek==='kesel'};
+}
+
+/* ---------- efek partikel ---------- */
+var FXCFG={
+  ember:[0xff7a2a,.2,1],rain:[0x6aa5ff,.16,.9],fall:[0x9a8aa8,.22,.9],
+  dust:[0xbfae8f,.15,.7],steam:[0xeeeeee,.35,.5],butterfly:[0xff9fd0,.3,1]
+};
+function makeFx(kind,rng){
+  var N=kind==='butterfly'?6:10,pos=new Float32Array(N*3),ph=[],i;
+  for(i=0;i<N;i++)ph.push(rng()*10);
+  var cfg=FXCFG[kind];
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  var pts=new THREE.Points(geo,new THREE.PointsMaterial({color:cfg[0],size:cfg[1],transparent:true,opacity:cfg[2],depthWrite:false}));
+  pts.frustumCulled=false;
+  return{pts:pts,pos:pos,ph:ph,kind:kind,N:N};
+}
+function updateFx(f,t){
+  var p=f.pos,k=f.kind,i,ph,a,fr,u,x,y,z,r;
+  for(i=0;i<f.N;i++){
+    ph=f.ph[i];a=ph*2.399;fr=ph%1;
+    if(k==='ember'){u=(t*.35+ph/10)%1;r=(.4+fr*.6)*(1-u*.5);x=Math.cos(a)*r+Math.sin(t*4+ph)*.08;y=.8+u*2.8;z=Math.sin(a)*r;}
+    else if(k==='rain'){u=(t*.8+ph/10)%1;r=.4+fr*1.1;x=Math.cos(a)*r;y=3.4-u*3.3;z=Math.sin(a)*r;}
+    else if(k==='fall'){u=(t*.18+ph/10)%1;r=.5+fr;x=Math.cos(a)*r+Math.sin(t*1.5+ph)*.3;y=3-u*2.9;z=Math.sin(a)*r;}
+    else if(k==='dust'){r=.6+fr*.9;x=Math.cos(a+t*.2)*r;y=.3+fr*1+Math.sin(t+ph)*.1;z=Math.sin(a+t*.2)*r;}
+    else if(k==='steam'){u=(t*.25+ph/10)%1;x=Math.cos(a)*.5+Math.sin(t*2+ph)*.15;y=2.2+u*1.4;z=Math.sin(a)*.5;}
+    else{r=1+fr*.6;x=Math.cos(t*.8+a)*r;y=1.6+fr*1.4+Math.sin(t*3+ph)*.2;z=Math.sin(t*.8+a)*r;}
+    p[i*3]=x;p[i*3+1]=y;p[i*3+2]=z;
+  }
+  f.pts.geometry.attributes.position.needsUpdate=true;
+}
+
+/* ---------- hutan ---------- */
+function addTree(rec,delay){
+  var rng=rngFrom(rec.seed);
+  var o=build(rec.type,rec.emo,rng);
+  o.root.position.set(rec.x,0,rec.z);
+  o.root.scale.setScalar(.0001);
+  o.root.userData={rec:rec,base:o.base,grow:-delay,phase:rng()*10,shake:o.shake,fx:o.fx};
+  forest.add(o.root);
+  if(o.fx)fxList.push(o.fx);
+  return o.root;
+}
+function removeTree(root){
+  var fx=root.userData.fx;
+  if(fx){var ix=fxList.indexOf(fx);if(ix>-1)fxList.splice(ix,1);}
+  root.traverse(function(o){
+    if(o.geometry)o.geometry.dispose();
+    if(o.material)o.material.dispose();
+  });
+  forest.remove(root);
+}
+function rebuild(){
+  while(forest.children.length)removeTree(forest.children[0]);
+  state.trees.forEach(function(r,i){addTree(r,Math.min(i*.04,1.5));});
+  refresh();
+}
+function spot(idx,rng){
+  var a=idx*2.39996,r=1.6*Math.sqrt(idx);
+  return{x:Math.cos(a)*r+(rng()-.5)*.4,z:Math.sin(a)*r+(rng()-.5)*.4};
+}
+
+/* ---------- kamera ---------- */
+var cam={theta:.6,elev:.55,r:11};
+var tgt=new THREE.Vector3(0,1,0),goal=new THREE.Vector3(0,1,0);
+function updateCam(){
+  tgt.lerp(goal,.06);
+  camera.position.set(
+    tgt.x+cam.r*Math.cos(cam.elev)*Math.sin(cam.theta),
+    tgt.y+cam.r*Math.sin(cam.elev),
+    tgt.z+cam.r*Math.cos(cam.elev)*Math.cos(cam.theta)
+  );
+  camera.lookAt(tgt);
+}
+var ptrs={},down=null;
+canvas.addEventListener('pointerdown',function(e){
+  try{canvas.setPointerCapture(e.pointerId);}catch(x){}
+  ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
+  var n=Object.keys(ptrs).length;
+  if(n===1)down={x:e.clientX,y:e.clientY,t:Date.now(),moved:false};
+  else if(down)down.moved=true;
+});
+canvas.addEventListener('pointermove',function(e){
+  var p=ptrs[e.pointerId];if(!p)return;
+  var ids=Object.keys(ptrs);
+  if(ids.length===1){
+    cam.theta-=(e.clientX-p.x)*.006;
+    cam.elev=clamp(cam.elev+(e.clientY-p.y)*.005,.12,1.4);
+    if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)down.moved=true;
+  }else if(ids.length===2){
+    var o=ptrs[ids[0]==e.pointerId?ids[1]:ids[0]];
+    var d0=Math.hypot(p.x-o.x,p.y-o.y),d1=Math.hypot(e.clientX-o.x,e.clientY-o.y);
+    if(d1>0)cam.r=clamp(cam.r*d0/d1,4,70);
+    if(down)down.moved=true;
+  }
+  p.x=e.clientX;p.y=e.clientY;
+});
+function endPtr(e){
+  if(!ptrs[e.pointerId])return;
+  delete ptrs[e.pointerId];
+  if(Object.keys(ptrs).length===0&&down){
+    if(e.type==='pointerup'&&!down.moved&&Date.now()-down.t<500)pick(e.clientX,e.clientY);
+    down=null;
+  }
+}
+canvas.addEventListener('pointerup',endPtr);
+canvas.addEventListener('pointercancel',endPtr);
+canvas.addEventListener('wheel',function(e){
+  e.preventDefault();
+  cam.r=clamp(cam.r*(1+e.deltaY*.001),4,70);
+},{passive:false});
+
+var ray=new THREE.Raycaster(),mv=new THREE.Vector2();
+function pick(x,y){
+  mv.set(x/window.innerWidth*2-1,-(y/window.innerHeight)*2+1);
+  ray.setFromCamera(mv,camera);
+  var hit=ray.intersectObjects(forest.children,true)[0];
+  if(!hit)return;
+  var o=hit.object;
+  while(o&&!o.userData.rec)o=o.parent;
+  if(o)showInfo(o);
+}
+
+/* ---------- UI ---------- */
+var $=function(id){return document.getElementById(id);};
+var shade=$('shade'),selT=null,selE=null,selected=null,toastTm;
+
+function closeSheets(){
+  [].forEach.call(document.querySelectorAll('.sheet'),function(s){s.classList.remove('open');});
+  shade.classList.remove('on');
+}
+function openSheet(id){
+  closeSheets();
+  $(id).classList.add('open');
+  shade.classList.add('on');
+}
+shade.onclick=closeSheets;
+[].forEach.call(document.querySelectorAll('[data-close]'),function(b){b.onclick=closeSheets;});
+
+function toast(msg){
+  var t=$('toast');t.textContent=msg;t.classList.add('on');
+  clearTimeout(toastTm);
+  toastTm=setTimeout(function(){t.classList.remove('on');},2600);
+}
+
+function buildGrid(el,obj,onSel){
+  Object.keys(obj).forEach(function(k){
+    var d=document.createElement('div');
+    d.className='opt';
+    d.innerHTML='<b>'+obj[k].e+'</b>'+obj[k].n;
+    d.onclick=function(){
+      [].forEach.call(el.children,function(c){c.classList.remove('sel');});
+      d.classList.add('sel');
+      onSel(k);
+      $('doPlant').disabled=!(selT&&selE);
+    };
+    el.appendChild(d);
+  });
+}
+buildGrid($('treeGrid'),TREES,function(k){selT=k;});
+buildGrid($('emoGrid'),EMO,function(k){selE=k;});
+
+$('plantBtn').onclick=function(){openSheet('plantSheet');};
+$('menuBtn').onclick=function(){openSheet('menuSheet');};
+$('centerBtn').onclick=function(){
+  goal.set(0,1,0);
+  cam.r=Math.max(10,5+Math.sqrt(state.trees.length)*1.8);
+};
+
+$('doPlant').onclick=function(){
+  if(!selT||!selE)return;
+  var seed=Math.random(),idx=state.nextIdx++,pos=spot(idx,rngFrom(seed));
+  var rec={
+    id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+    type:selT,emo:selE,
+    note:$('note').value.trim().slice(0,140),
+    date:new Date().toISOString(),
+    seed:seed,x:pos.x,z:pos.z
+  };
+  state.trees.push(rec);
+  save();
+  addTree(rec,0);
+  goal.set(rec.x,1,rec.z);
+  if(cam.r>16)cam.r=12;
+  [].forEach.call(document.querySelectorAll('.opt.sel'),function(o){o.classList.remove('sel');});
+  selT=selE=null;
+  $('note').value='';
+  $('doPlant').disabled=true;
+  refresh();
+  closeSheets();
+  toast('Pohon ditanam 🌱 Semua perasaanmu punya tempat di sini.');
+};
+
+function showInfo(root){
+  selected=root;
+  var rec=root.userData.rec;
+  $('infoTitle').textContent=EMO[rec.emo].e+' '+TREES[rec.type].n+' · '+EMO[rec.emo].n;
+  var d=new Date(rec.date);
+  $('infoDate').textContent=d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})+' · '+d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+  $('infoNote').textContent=rec.note?rec.note:'(tanpa catatan)';
+  goal.set(rec.x,1,rec.z);
+  openSheet('infoSheet');
+}
+$('delTree').onclick=function(){
+  if(!selected)return;
+  if(!confirm('Hapus pohon ini dari hutanmu?'))return;
+  var id=selected.userData.rec.id;
+  removeTree(selected);
+  state.trees=state.trees.filter(function(r){return r.id!==id;});
+  selected=null;
+  save();refresh();closeSheets();
+};
+
+/* cadangan */
+$('exportBtn').onclick=function(){
+  var blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');
+  a.href=url;
+  a.download='komorebi-hutan-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url);},3000);
+  toast('Cadangan hutan disimpan 💾');
+};
+$('importBtn').onclick=function(){$('importFile').click();};
+$('importFile').onchange=function(e){
+  var f=e.target.files&&e.target.files[0];
+  if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){
+    try{
+      var data=clean(JSON.parse(rd.result));
+      if(!data.trees.length){alert('File cadangan ini kosong atau tidak cocok.');return;}
+      if(state.trees.length&&!confirm('Hutan sekarang akan diganti dengan hutan dari cadangan. Lanjut?'))return;
+      state=data;save();rebuild();closeSheets();
+      goal.set(0,1,0);
+      toast('Hutanmu berhasil dipulihkan 🌳');
+    }catch(err){alert('File cadangan tidak bisa dibaca.');}
+  };
+  rd.readAsText(f);
+  e.target.value='';
+};
+$('clearBtn').onclick=function(){
+  if(!state.trees.length)return;
+  if(!confirm('Hapus semua pohon? Ini tidak bisa dibatalkan.'))return;
+  state={v:1,nextIdx:0,trees:[]};
+  save();rebuild();closeSheets();goal.set(0,1,0);
+};
+
+/* tampilan jumlah + suasana langit */
+var skyT=new THREE.Color(DEF_SKY);
+function refresh(){
+  var n=state.trees.length,cnt={},k;
+  $('count').textContent='🌳 '+n+' pohon';
+  $('empty').style.display=n?'none':'block';
+  state.trees.forEach(function(r){cnt[r.emo]=(cnt[r.emo]||0)+1;});
+  var box=$('chips');box.innerHTML='';
+  var best=null,bn=0;
+  for(k in EMO){
+    if(cnt[k]){
+      var c=document.createElement('span');
+      c.className='chip glass';
+      c.textContent=EMO[k].e+' '+cnt[k];
+      box.appendChild(c);
+      if(cnt[k]>bn){bn=cnt[k];best=k;}
+    }
+  }
+  skyT.set(best?EMO[best].sky:DEF_SKY);
+}
+
+/* ---------- loop ---------- */
+var clock=new THREE.Clock(),T=0;
+function loop(){
+  requestAnimationFrame(loop);
+  var dt=Math.min(clock.getDelta(),.05);
+  T+=dt;
+  forest.children.forEach(function(r){
+    var u=r.userData;
+    if(u.grow<1){
+      u.grow+=dt*1.3;
+      r.scale.setScalar(Math.max(.0001,u.base*easeOutBack(clamp(u.grow,0,1))));
+    }
+    r.rotation.z=Math.sin(T*.9+u.phase)*.012+(u.shake?Math.sin(T*28+u.phase)*.018:0);
+    r.rotation.x=Math.cos(T*.7+u.phase)*.008;
+  });
+  fxList.forEach(function(f){updateFx(f,T);});
+  for(var i=0;i<dN;i++){
+    var b=dBase[i];
+    dPos[i*3]=b[0]+Math.sin(T*.3+i)*.5;
+    dPos[i*3+1]=b[1]+Math.sin(T*.5+i*1.7)*.4;
+    dPos[i*3+2]=b[2]+Math.cos(T*.25+i)*.5;
+  }
+  dGeo.attributes.position.needsUpdate=true;
+  scene.background.lerp(skyT,.03);
+  scene.fog.color.copy(scene.background);
+  updateCam();
+  renderer.render(scene,camera);
+}
+
+rebuild();
+loop();
+})();
+</script>
+</body>
+</html>
