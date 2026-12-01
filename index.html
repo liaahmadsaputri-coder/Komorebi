@@ -16,6 +16,8 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-syst
 #brand h1 small{font-weight:400;font-size:12px;opacity:.6;margin-left:6px}
 #brand p{margin:2px 0 0;font-size:12px;opacity:.75}
 #brand .cnt{font-weight:600;font-size:13px;margin-top:4px}
+#brand .sub{font-weight:400;font-size:12px;opacity:.8;margin-top:2px}
+#streak:empty{display:none}
 #tools{display:flex;gap:8px}
 .round{pointer-events:auto;width:42px;height:42px;border-radius:50%;border:0;font-size:18px;cursor:pointer}
 #bottom{position:fixed;left:0;right:0;bottom:0;padding:0 14px max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;z-index:2}
@@ -31,7 +33,9 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-syst
 .sheet.open{transform:none}
 .sheet h2{margin:0 0 6px;font-size:18px}
 .sheet p{margin:6px 0;font-size:14px;line-height:1.5}
+.sheet p:empty{display:none}
 .lbl{font-size:13px;font-weight:600;margin-top:10px;opacity:.8}
+.hint{font-size:12px!important;opacity:.7;margin:6px 2px 0!important}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 6px}
 .opt{border:2px solid transparent;background:#eef5f0;border-radius:14px;padding:10px 4px;text-align:center;font-size:13px;cursor:pointer;user-select:none}
 .opt b{display:block;font-size:24px;font-weight:400;margin-bottom:2px}
@@ -52,6 +56,7 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
     <h1>Komorebi<small>木漏れ日</small></h1>
     <p>Semua perasaanmu punya tempat di sini 🌿</p>
     <div class="cnt" id="count">🌳 0 pohon</div>
+    <div class="sub" id="streak"></div>
   </div>
   <div id="tools">
     <button class="round glass" id="centerBtn" title="Pusatkan hutan">🎯</button>
@@ -77,6 +82,7 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
   <div id="emoGrid" class="grid"></div>
   <div class="lbl">3. Catatan (boleh dikosongkan)</div>
   <textarea id="note" maxlength="140" placeholder="Kenapa perasaan ini muncul?"></textarea>
+  <p class="hint">Kalau kamu menulis catatan, bunga akan tumbuh di sekitar pohonmu 🌼 Perasaan senang juga mekar jadi bunga.</p>
   <button id="doPlant" class="btn primary" disabled>🌱 Tanam</button>
   <button class="btn soft" data-close>Batal</button>
 </div>
@@ -85,6 +91,7 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
   <h2 id="infoTitle"></h2>
   <p id="infoDate" style="opacity:.65;font-size:13px"></p>
   <p id="infoNote"></p>
+  <p id="infoFlower"></p>
   <button id="delTree" class="btn danger">Hapus pohon ini</button>
   <button class="btn soft" data-close>Tutup</button>
 </div>
@@ -95,7 +102,7 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
   <button id="exportBtn" class="btn primary">💾 Simpan cadangan hutan</button>
   <button id="importBtn" class="btn soft">📂 Pulihkan hutan</button>
   <input id="importFile" type="file" accept=".json,application/json" hidden>
-  <button id="clearBtn" class="btn danger">Hapus semua pohon</button>
+  <button id="clearBtn" class="btn danger">Hapus semua pohon &amp; bunga</button>
   <button class="btn soft" data-close>Tutup</button>
 </div>
 
@@ -122,6 +129,7 @@ var EMO={
   kesel:{n:'Kesel',e:'😤',leaf:0xc9cf4a,leaf2:0xa3b83a,trunk:0x5d4a2e,sc:1,droop:0,lean:0,fx:'steam',sky:0xe0dfa0},
   senang:{n:'Senang',e:'😊',leaf:0x5fcf6a,leaf2:0xffd84a,trunk:0x7a5230,sc:1.1,droop:0,lean:0,fx:'butterfly',sky:0xbfe8f7}
 };
+var PAL=[0xff8fb3,0xffd166,0xffffff,0xc79bff,0xff9f7a,0x8fd3ff];
 
 /* ---------- util ---------- */
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
@@ -138,10 +146,13 @@ function rngFrom(seed){
     return((t^t>>>14)>>>0)/4294967296;
   };
 }
+function dayStr(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function flowersOf(rec){return(rec.note?3:0)+(rec.emo==='senang'?2:0);}
 
 /* ---------- data ---------- */
+function emptyState(){return{v:1,nextIdx:0,trees:[],streak:{last:'',n:0},meadow:[]};}
 function clean(s){
-  var out={v:1,nextIdx:0,trees:[]};
+  var out=emptyState();
   (s.trees||[]).forEach(function(r){
     if(!r||!TREES[r.type]||!EMO[r.emo])return;
     out.trees.push({
@@ -155,6 +166,21 @@ function clean(s){
     });
   });
   out.nextIdx=Math.max(+s.nextIdx||0,out.trees.length);
+  var st=s.streak||{};
+  out.streak={
+    last:/^\d{4}-\d{2}-\d{2}$/.test(st.last)?st.last:'',
+    n:Math.max(0,Math.min(9999,Math.floor(+st.n||0)))
+  };
+  (s.meadow||[]).forEach(function(m){
+    if(!m||!isFinite(+m.x)||!isFinite(+m.z))return;
+    out.meadow.push({
+      id:String(m.id||Math.random().toString(36).slice(2)).slice(0,24),
+      x:+m.x,z:+m.z,
+      seed:(+m.seed>0&&+m.seed<1)?+m.seed:Math.random(),
+      date:isNaN(Date.parse(m.date))?new Date().toISOString():m.date
+    });
+  });
+  if(out.meadow.length>300)out.meadow=out.meadow.slice(-300);
   return out;
 }
 function load(){
@@ -162,7 +188,7 @@ function load(){
     var s=JSON.parse(localStorage.getItem(KEY));
     if(s&&Array.isArray(s.trees))return clean(s);
   }catch(e){}
-  return{v:1,nextIdx:0,trees:[]};
+  return emptyState();
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
 var state=load();
@@ -200,7 +226,7 @@ var dotTex=(function(){
   return new THREE.CanvasTexture(cv);
 })();
 
-/* tanah: warna bertotol-totol alami (hijau tua, hijau muda, sedikit kering) */
+/* tanah: warna bertotol-totol alami */
 (function(){
   var seg=90,size=260;
   var geo=new THREE.PlaneGeometry(size,size,seg,seg);
@@ -270,6 +296,8 @@ var dotTex=(function(){
 
 var forest=new THREE.Group();
 scene.add(forest);
+var meadow=new THREE.Group();
+scene.add(meadow);
 var fxList=[];
 
 function resize(){
@@ -292,6 +320,63 @@ dGeo.setAttribute('position',new THREE.BufferAttribute(dPos,3));
 var dust=new THREE.Points(dGeo,new THREE.PointsMaterial({map:dotTex,color:0xfff2b0,size:.32,transparent:true,opacity:.8,depthWrite:false}));
 dust.frustumCulled=false;
 scene.add(dust);
+
+/* ---------- bunga ---------- */
+var starGeo=(function(){
+  var sh=new THREE.Shape(),pts=30;
+  for(var i=0;i<pts;i++){
+    var a=i/pts*Math.PI*2,r=.12+.07*Math.cos(5*a);
+    var x=Math.cos(a)*r,y=Math.sin(a)*r;
+    if(i===0)sh.moveTo(x,y);else sh.lineTo(x,y);
+  }
+  sh.closePath();
+  var g=new THREE.ExtrudeGeometry(sh,{depth:.03,bevelEnabled:false});
+  g.rotateX(-Math.PI/2);
+  g.userData.keep=true;
+  return g;
+})();
+var centerGeo=ico(.055,0);centerGeo.userData.keep=true;
+var stemGeo=cyl(.014,.018,1,5);stemGeo.translate(0,.5,0);stemGeo.userData.keep=true;
+var stemMat=new THREE.MeshLambertMaterial({color:0x5a9a4c,flatShading:true});stemMat.userData.keep=true;
+var centerMat=new THREE.MeshLambertMaterial({color:0xffd34d,flatShading:true});centerMat.userData.keep=true;
+var petalCache={};
+function petalMat(hex){
+  if(!petalCache[hex]){
+    var m=new THREE.MeshLambertMaterial({color:hex,flatShading:true});
+    m.userData.keep=true;
+    petalCache[hex]=m;
+  }
+  return petalCache[hex];
+}
+function makeFlower(hex,h,rng){
+  var g=new THREE.Group();
+  var st=new THREE.Mesh(stemGeo,stemMat);
+  st.scale.set(1,h,1);
+  g.add(st);
+  var hd=new THREE.Mesh(starGeo,petalMat(hex));
+  hd.position.y=h;
+  hd.rotation.set((rng()-.5)*.4,rng()*6.283,(rng()-.5)*.4);
+  g.add(hd);
+  var ct=new THREE.Mesh(centerGeo,centerMat);
+  ct.position.y=h+.04;
+  g.add(ct);
+  g.userData.ph=rng()*10;
+  return g;
+}
+function meadowSpot(seed){
+  var r=rngFrom(seed);
+  var a=r()*6.283,R=2.5+Math.sqrt(r())*(2+1.7*Math.sqrt(Math.max(state.trees.length,4)));
+  return{x:Math.cos(a)*R,z:Math.sin(a)*R};
+}
+function addMeadow(rec,delay){
+  var rng=rngFrom(rec.seed);
+  var f=makeFlower(PAL[Math.floor(rng()*PAL.length)],.35+rng()*.3,rng);
+  f.position.set(rec.x,0,rec.z);
+  f.userData.base=1.3;
+  f.userData.grow=-delay;
+  f.scale.setScalar(.0001);
+  meadow.add(f);
+}
 
 /* ---------- membangun pohon ---------- */
 function build(type,ek,rng){
@@ -425,6 +510,17 @@ function updateFx(f,t){
 function addTree(rec,delay){
   var rng=rngFrom(rec.seed);
   var o=build(rec.type,rec.emo,rng);
+  var nf=flowersOf(rec);
+  if(nf){
+    var fr=rngFrom((rec.seed*7.13)%1||.5);
+    for(var i=0;i<nf;i++){
+      var a=(i/nf)*6.283+fr()*.8,r=1.1+fr()*.9;
+      var fl=makeFlower(PAL[Math.floor(fr()*PAL.length)],.35+fr()*.3,fr);
+      fl.position.set(Math.cos(a)*r,0,Math.sin(a)*r);
+      fl.scale.setScalar(1.25);
+      o.root.add(fl);
+    }
+  }
   o.root.position.set(rec.x,0,rec.z);
   o.root.scale.setScalar(.0001);
   o.root.userData={rec:rec,base:o.base,grow:-delay,phase:rng()*10,shake:o.shake,fx:o.fx};
@@ -436,19 +532,45 @@ function removeTree(root){
   var fx=root.userData.fx;
   if(fx){var ix=fxList.indexOf(fx);if(ix>-1)fxList.splice(ix,1);}
   root.traverse(function(o){
-    if(o.geometry)o.geometry.dispose();
-    if(o.material)o.material.dispose();
+    if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose();
+    if(o.material&&!o.material.userData.keep)o.material.dispose();
   });
   forest.remove(root);
 }
 function rebuild(){
   while(forest.children.length)removeTree(forest.children[0]);
+  while(meadow.children.length)meadow.remove(meadow.children[0]);
   state.trees.forEach(function(r,i){addTree(r,Math.min(i*.04,1.5));});
+  state.meadow.forEach(function(m,i){addMeadow(m,.3+Math.min(i*.02,1.2));});
   refresh();
 }
 function spot(idx,rng){
   var a=idx*2.39996,r=1.6*Math.sqrt(idx);
   return{x:Math.cos(a)*r+(rng()-.5)*.4,z:Math.sin(a)*r+(rng()-.5)*.4};
+}
+
+/* kunjungan beruntun: tiap hari berturut-turut, tumbuh satu bunga baru */
+function checkVisit(){
+  var today=dayStr(new Date()),s=state.streak;
+  if(s.last===today)return '';
+  var next='';
+  if(s.last){
+    var p=s.last.split('-');
+    next=dayStr(new Date(+p[0],+p[1]-1,+p[2]+1));
+  }
+  var msg='';
+  if(s.last&&next===today){
+    s.n+=1;
+    var seed=Math.random(),pos=meadowSpot(seed);
+    state.meadow.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),x:pos.x,z:pos.z,seed:seed,date:new Date().toISOString()});
+    if(state.meadow.length>300)state.meadow.shift();
+    msg='Hari ke-'+s.n+' berturut-turut kamu kembali 🌼 Satu bunga baru tumbuh di hutanmu.';
+  }else{
+    s.n=1;
+  }
+  s.last=today;
+  save();
+  return msg;
 }
 
 /* ---------- kamera ---------- */
@@ -531,7 +653,7 @@ shade.onclick=closeSheets;
 function toast(msg){
   var t=$('toast');t.textContent=msg;t.classList.add('on');
   clearTimeout(toastTm);
-  toastTm=setTimeout(function(){t.classList.remove('on');},2600);
+  toastTm=setTimeout(function(){t.classList.remove('on');},3200);
 }
 
 function buildGrid(el,obj,onSel){
@@ -579,7 +701,7 @@ $('doPlant').onclick=function(){
   $('doPlant').disabled=true;
   refresh();
   closeSheets();
-  toast('Pohon ditanam 🌱 Semua perasaanmu punya tempat di sini.');
+  toast(flowersOf(rec)?'Pohon ditanam 🌱 Bunga mulai tumbuh di sekitarnya 🌼':'Pohon ditanam 🌱 Semua perasaanmu punya tempat di sini.');
 };
 
 function showInfo(root){
@@ -589,6 +711,8 @@ function showInfo(root){
   var d=new Date(rec.date);
   $('infoDate').textContent=d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})+' · '+d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
   $('infoNote').textContent=rec.note?rec.note:'(tanpa catatan)';
+  var nf=flowersOf(rec);
+  $('infoFlower').textContent=nf?'🌼 '+nf+' bunga tumbuh di sekitar pohon ini':'';
   goal.set(rec.x,1,rec.z);
   openSheet('infoSheet');
 }
@@ -632,17 +756,21 @@ $('importFile').onchange=function(e){
   e.target.value='';
 };
 $('clearBtn').onclick=function(){
-  if(!state.trees.length)return;
-  if(!confirm('Hapus semua pohon? Ini tidak bisa dibatalkan.'))return;
-  state={v:1,nextIdx:0,trees:[]};
+  if(!state.trees.length&&!state.meadow.length)return;
+  if(!confirm('Hapus semua pohon dan bunga? Ini tidak bisa dibatalkan.'))return;
+  var st=state.streak;
+  state=emptyState();
+  state.streak=st;
   save();rebuild();closeSheets();goal.set(0,1,0);
 };
 
 /* tampilan jumlah + suasana langit */
 var skyT=new THREE.Color(DEF_SKY);
 function refresh(){
-  var n=state.trees.length,cnt={},k;
-  $('count').textContent='🌳 '+n+' pohon';
+  var n=state.trees.length,cnt={},k,fl=state.meadow.length;
+  state.trees.forEach(function(r){fl+=flowersOf(r);});
+  $('count').textContent='🌳 '+n+' pohon'+(fl?' · 🌼 '+fl+' bunga':'');
+  $('streak').textContent=state.streak.n>=2?'✨ Hari ke-'+state.streak.n+' berturut-turut':'';
   $('empty').style.display=n?'none':'block';
   state.trees.forEach(function(r){cnt[r.emo]=(cnt[r.emo]||0)+1;});
   var box=$('chips');box.innerHTML='';
@@ -674,6 +802,14 @@ function loop(){
     r.rotation.z=Math.sin(T*.9+u.phase)*.012+(u.shake?Math.sin(T*28+u.phase)*.018:0);
     r.rotation.x=Math.cos(T*.7+u.phase)*.008;
   });
+  meadow.children.forEach(function(f){
+    var u=f.userData;
+    if(u.grow<1){
+      u.grow+=dt*1.2;
+      f.scale.setScalar(Math.max(.0001,u.base*easeOutBack(clamp(u.grow,0,1))));
+    }
+    f.rotation.z=Math.sin(T*1.2+u.ph)*.07;
+  });
   fxList.forEach(function(f){updateFx(f,T);});
   for(var i=0;i<dN;i++){
     var b=dBase[i];
@@ -688,8 +824,10 @@ function loop(){
   renderer.render(scene,camera);
 }
 
+var visitMsg=checkVisit();
 rebuild();
 loop();
+if(visitMsg)setTimeout(function(){toast(visitMsg);},900);
 })();
 </script>
 </body>
