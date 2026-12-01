@@ -23,6 +23,8 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-syst
 #bottom{position:fixed;left:0;right:0;bottom:0;padding:0 14px max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;z-index:2}
 #chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .chip{padding:4px 10px;border-radius:999px;font-size:13px}
+#actions{display:flex;gap:10px;align-items:center}
+#histBtn{width:50px;height:50px;font-size:20px}
 #plantBtn{pointer-events:auto;border:0;border-radius:999px;padding:14px 30px;font-size:16px;font-weight:600;color:#fff;background:linear-gradient(135deg,#4caf6e,#2f8f5a);box-shadow:0 8px 20px rgba(47,143,90,.4);cursor:pointer}
 #empty{position:fixed;left:0;right:0;top:42%;text-align:center;padding:0 34px;font-size:14px;opacity:.85;pointer-events:none;z-index:1}
 #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);padding:10px 16px;border-radius:14px;font-size:13px;opacity:0;transition:opacity .4s;pointer-events:none;z-index:20;text-align:center;max-width:86%}
@@ -46,6 +48,21 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
 .primary:disabled{opacity:.4}
 .soft{background:#e6efe8;color:#24392b}
 .danger{background:#fbe4e1;color:#a33}
+.wk{display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px}
+.wkb{width:38px;height:38px;border-radius:50%;border:0;background:#e6efe8;font-size:22px;line-height:1;cursor:pointer;color:#24392b}
+.wkb:disabled{opacity:.3}
+#wkLabel{font-weight:600;font-size:14px;text-align:center}
+#histChart{display:flex;gap:6px;height:160px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;border-radius:10px;padding:2px 0;cursor:pointer}
+.col.sel{background:#eef5f0}
+.col .n{font-size:11px;font-weight:600;height:14px;opacity:.8}
+.stack{display:flex;flex-direction:column-reverse;width:70%;border-radius:8px;overflow:hidden}
+.seg{width:100%}
+.dl{font-size:11px;margin-top:4px;opacity:.75;text-align:center;line-height:1.25}
+#histChips{margin-top:10px}
+.hc{display:inline-block;padding:4px 10px;border-radius:999px;font-size:13px;background:#eef5f0;margin:3px 4px 0 0}
+.it{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:12px;background:#f4f8f5;margin-top:6px;cursor:pointer;font-size:13px;line-height:1.4}
+.it b{font-size:22px;font-weight:400}
 </style>
 </head>
 <body>
@@ -68,7 +85,10 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
 
 <div id="bottom">
   <div id="chips"></div>
-  <button id="plantBtn">🌱 Tanam pohon</button>
+  <div id="actions">
+    <button class="round glass" id="histBtn" title="Riwayat emosi">📊</button>
+    <button id="plantBtn">🌱 Tanam pohon</button>
+  </div>
 </div>
 
 <div id="toast" class="glass"></div>
@@ -93,6 +113,21 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
   <p id="infoNote"></p>
   <p id="infoFlower"></p>
   <button id="delTree" class="btn danger">Hapus pohon ini</button>
+  <button class="btn soft" data-close>Tutup</button>
+</div>
+
+<div id="histSheet" class="sheet">
+  <h2>Riwayat emosi 📊</h2>
+  <div class="wk">
+    <button id="wkPrev" class="wkb">‹</button>
+    <div id="wkLabel"></div>
+    <button id="wkNext" class="wkb">›</button>
+  </div>
+  <div id="histChart"></div>
+  <div id="histChips"></div>
+  <p id="histSum"></p>
+  <div id="histList"></div>
+  <p class="hint">Ketuk satu hari untuk melihat isinya. Semua perasaan itu valid 🌿</p>
   <button class="btn soft" data-close>Tutup</button>
 </div>
 
@@ -147,6 +182,8 @@ function rngFrom(seed){
   };
 }
 function dayStr(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function dayStart(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate());}
+function hexCss(n){return '#'+('000000'+n.toString(16)).slice(-6);}
 function flowersOf(rec){return(rec.note?3:0)+(rec.emo==='senang'?2:0);}
 
 /* ---------- data ---------- */
@@ -725,6 +762,134 @@ $('delTree').onclick=function(){
   selected=null;
   save();refresh();closeSheets();
 };
+
+/* ---------- riwayat emosi per minggu ---------- */
+var wkOff=0,selDay=-1;
+var DAYN=['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
+function weekStartOf(off){
+  var t=dayStart(new Date()),dow=(t.getDay()+6)%7;
+  return new Date(t.getFullYear(),t.getMonth(),t.getDate()-dow+off*7);
+}
+function treesOfWeek(ws){
+  var res=[[],[],[],[],[],[],[]];
+  state.trees.forEach(function(r){
+    var d=dayStart(new Date(r.date));
+    var i=Math.round((d-ws)/86400000);
+    if(i>=0&&i<7)res[i].push(r);
+  });
+  res.forEach(function(a){a.sort(function(x,y){return new Date(x.date)-new Date(y.date);});});
+  return res;
+}
+function earliestOff(){
+  if(!state.trees.length)return 0;
+  var min=Infinity;
+  state.trees.forEach(function(r){var t=+new Date(r.date);if(t<min)min=t;});
+  var d=dayStart(new Date(min)),dow=(d.getDay()+6)%7;
+  var ws=new Date(d.getFullYear(),d.getMonth(),d.getDate()-dow);
+  return Math.min(0,Math.round((ws-weekStartOf(0))/(7*86400000)));
+}
+function focusTree(id){
+  for(var i=0;i<forest.children.length;i++){
+    var r=forest.children[i];
+    if(r.userData.rec.id===id){showInfo(r);return;}
+  }
+}
+function renderHist(){
+  var ws=weekStartOf(wkOff);
+  var we=new Date(ws.getFullYear(),ws.getMonth(),ws.getDate()+6);
+  var fmt={day:'numeric',month:'short'};
+  $('wkLabel').textContent=(wkOff===0?'Minggu ini · ':'')+ws.toLocaleDateString('id-ID',fmt)+' – '+we.toLocaleDateString('id-ID',fmt);
+  $('wkPrev').disabled=wkOff<=earliestOff();
+  $('wkNext').disabled=wkOff>=0;
+
+  var days=treesOfWeek(ws),maxDay=0,tot=0,cnt={},order=Object.keys(EMO);
+  days.forEach(function(a){
+    maxDay=Math.max(maxDay,a.length);
+    tot+=a.length;
+    a.forEach(function(r){cnt[r.emo]=(cnt[r.emo]||0)+1;});
+  });
+  var unit=Math.floor(96/Math.max(maxDay,3));
+
+  var ch=$('histChart');ch.innerHTML='';
+  days.forEach(function(a,i){
+    var col=document.createElement('div');
+    col.className='col'+(i===selDay?' sel':'');
+    var n=document.createElement('div');
+    n.className='n';
+    n.textContent=a.length?String(a.length):'';
+    var st=document.createElement('div');
+    st.className='stack';
+    order.forEach(function(k){
+      var c=a.filter(function(r){return r.emo===k;}).length;
+      if(!c)return;
+      var s=document.createElement('div');
+      s.className='seg';
+      s.style.height=(c*unit)+'px';
+      s.style.background=hexCss(EMO[k].leaf);
+      st.appendChild(s);
+    });
+    var dd=new Date(ws.getFullYear(),ws.getMonth(),ws.getDate()+i);
+    var lb=document.createElement('div');
+    lb.className='dl';
+    lb.appendChild(document.createTextNode(DAYN[i]));
+    lb.appendChild(document.createElement('br'));
+    lb.appendChild(document.createTextNode(String(dd.getDate())));
+    col.appendChild(n);col.appendChild(st);col.appendChild(lb);
+    col.onclick=function(){selDay=(selDay===i)?-1:i;renderHist();};
+    ch.appendChild(col);
+  });
+
+  var hc=$('histChips');hc.innerHTML='';
+  order.forEach(function(k){
+    if(!cnt[k])return;
+    var s=document.createElement('span');
+    s.className='hc';
+    s.textContent=EMO[k].e+' '+EMO[k].n+' '+cnt[k];
+    hc.appendChild(s);
+  });
+
+  var sum='';
+  if(!tot){
+    sum=wkOff===0?'Belum ada pohon minggu ini. Tanam kapan pun kamu siap 🌱':'Tidak ada pohon di minggu ini.';
+  }else{
+    var best=null,bn=0;
+    order.forEach(function(k){if((cnt[k]||0)>bn){bn=cnt[k];best=k;}});
+    sum=tot+' pohon ditanam. Perasaan yang paling sering muncul: '+EMO[best].e+' '+EMO[best].n+'.';
+    var pt=0;
+    treesOfWeek(weekStartOf(wkOff-1)).forEach(function(a){pt+=a.length;});
+    if(pt)sum+=' Minggu sebelumnya: '+pt+' pohon.';
+  }
+  $('histSum').textContent=sum;
+
+  var ls=$('histList');ls.innerHTML='';
+  if(selDay>=0){
+    var arr=days[selDay];
+    if(!arr.length){
+      var e=document.createElement('p');
+      e.textContent='Tidak ada pohon di hari ini.';
+      ls.appendChild(e);
+    }
+    arr.forEach(function(r){
+      var it=document.createElement('div');it.className='it';
+      var em=document.createElement('b');em.textContent=EMO[r.emo].e;
+      var tx=document.createElement('div');
+      var d=new Date(r.date);
+      var h=document.createElement('div');
+      h.style.fontWeight='600';
+      h.textContent=TREES[r.type].n+' · '+EMO[r.emo].n+' · '+d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+      var nt=document.createElement('div');
+      nt.style.opacity='.75';
+      nt.textContent=r.note||'(tanpa catatan)';
+      tx.appendChild(h);tx.appendChild(nt);
+      it.appendChild(em);it.appendChild(tx);
+      it.onclick=function(){focusTree(r.id);};
+      ls.appendChild(it);
+    });
+  }
+}
+$('histBtn').onclick=function(){wkOff=0;selDay=-1;renderHist();openSheet('histSheet');};
+$('wkPrev').onclick=function(){if(wkOff>earliestOff()){wkOff--;selDay=-1;renderHist();}};
+$('wkNext').onclick=function(){if(wkOff<0){wkOff++;selDay=-1;renderHist();}};
 
 /* cadangan */
 $('exportBtn').onclick=function(){
