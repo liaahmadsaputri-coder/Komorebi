@@ -181,13 +181,93 @@ var scene=new THREE.Scene();
 scene.background=new THREE.Color(DEF_SKY);
 scene.fog=new THREE.Fog(DEF_SKY,25,85);
 var camera=new THREE.PerspectiveCamera(50,1,.1,250);
-scene.add(new THREE.HemisphereLight(0xffffff,0x6b8f6b,.85));
-var sun=new THREE.DirectionalLight(0xfff1c9,.9);
+scene.add(new THREE.HemisphereLight(0xffffff,0x6b8f6b,.65));
+var sun=new THREE.DirectionalLight(0xfff1c9,.6);
 sun.position.set(8,14,6);
 scene.add(sun);
-var ground=new THREE.Mesh(new THREE.CircleGeometry(130,48),new THREE.MeshLambertMaterial({color:0x86b86f}));
-ground.rotation.x=-Math.PI/2;
-scene.add(ground);
+
+/* tekstur titik bulat & lembut untuk semua partikel */
+var dotTex=(function(){
+  var cv=document.createElement('canvas');
+  cv.width=cv.height=64;
+  var cx=cv.getContext('2d');
+  var g=cx.createRadialGradient(32,32,0,32,32,32);
+  g.addColorStop(0,'rgba(255,255,255,1)');
+  g.addColorStop(.45,'rgba(255,255,255,.85)');
+  g.addColorStop(1,'rgba(255,255,255,0)');
+  cx.fillStyle=g;
+  cx.fillRect(0,0,64,64);
+  return new THREE.CanvasTexture(cv);
+})();
+
+/* tanah: warna bertotol-totol alami (hijau tua, hijau muda, sedikit kering) */
+(function(){
+  var seg=90,size=260;
+  var geo=new THREE.PlaneGeometry(size,size,seg,seg);
+  var p=geo.attributes.position,col=new Float32Array(p.count*3);
+  var cDark=new THREE.Color(0x4e8244),cBase=new THREE.Color(0x62964f),
+      cLight=new THREE.Color(0x7fab5e),cDry=new THREE.Color(0x93a766),t=new THREE.Color();
+  for(var i=0;i<p.count;i++){
+    var x=p.getX(i),y=p.getY(i);
+    var n=Math.sin(x*.11)*Math.cos(y*.09)+Math.sin(x*.043+y*.05)*.9+Math.sin(x*.31+y*.27)*.25;
+    n=clamp((n+2)/4,0,1);
+    if(n<.5)t.copy(cDark).lerp(cBase,n*2);else t.copy(cBase).lerp(cLight,(n-.5)*2);
+    var dn=Math.sin(x*.07-y*.13)*Math.sin(x*.05+y*.09);
+    if(dn>.55)t.lerp(cDry,(dn-.55)*1.6);
+    col[i*3]=t.r;col[i*3+1]=t.g;col[i*3+2]=t.b;
+  }
+  geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+  var ground=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true}));
+  ground.rotation.x=-Math.PI/2;
+  scene.add(ground);
+})();
+
+/* rumput kecil + batu-batu kecil (hiasan) */
+(function(){
+  var dm=new THREE.Object3D(),c=new THREE.Color();
+  var rr=rngFrom(.4242);
+  var blade=new THREE.ConeGeometry(.05,.45,4);
+  blade.translate(0,.22,0);
+  var clusters=320,per=3;
+  var tufts=new THREE.InstancedMesh(blade,new THREE.MeshLambertMaterial({flatShading:true}),clusters*per);
+  var greens=[0x4f8a45,0x6aa550,0x86b85a,0x5b9a4c],gi=0;
+  for(var i=0;i<clusters;i++){
+    var a=rr()*6.283,r=2+Math.sqrt(rr())*46,cx=Math.cos(a)*r,cz=Math.sin(a)*r;
+    for(var k=0;k<per;k++){
+      dm.position.set(cx+(rr()-.5)*.28,0,cz+(rr()-.5)*.28);
+      dm.rotation.set((rr()-.5)*.7,rr()*6.283,(rr()-.5)*.7);
+      dm.scale.set(1,.7+rr()*.9,1);
+      dm.updateMatrix();
+      tufts.setMatrixAt(gi,dm.matrix);
+      c.setHex(greens[Math.floor(rr()*greens.length)]);
+      tufts.setColorAt(gi,c);
+      gi++;
+    }
+  }
+  tufts.instanceMatrix.needsUpdate=true;
+  tufts.instanceColor.needsUpdate=true;
+  tufts.frustumCulled=false;
+  scene.add(tufts);
+
+  var nRock=36;
+  var rocks=new THREE.InstancedMesh(ico(.3,0),new THREE.MeshLambertMaterial({flatShading:true}),nRock);
+  var greys=[0x8c8f88,0x777c76,0xa09f94];
+  for(var j=0;j<nRock;j++){
+    var ra=rr()*6.283,rd=3+Math.sqrt(rr())*40;
+    dm.position.set(Math.cos(ra)*rd,.06,Math.sin(ra)*rd);
+    dm.rotation.set(rr()*3,rr()*6.283,rr()*3);
+    dm.scale.set(.6+rr()*1,.4+rr()*.5,.6+rr()*.9);
+    dm.updateMatrix();
+    rocks.setMatrixAt(j,dm.matrix);
+    c.setHex(greys[Math.floor(rr()*greys.length)]);
+    rocks.setColorAt(j,c);
+  }
+  rocks.instanceMatrix.needsUpdate=true;
+  rocks.instanceColor.needsUpdate=true;
+  rocks.frustumCulled=false;
+  scene.add(rocks);
+})();
+
 var forest=new THREE.Group();
 scene.add(forest);
 var fxList=[];
@@ -209,7 +289,7 @@ for(var di=0;di<dN;di++){
 }
 var dGeo=new THREE.BufferGeometry();
 dGeo.setAttribute('position',new THREE.BufferAttribute(dPos,3));
-var dust=new THREE.Points(dGeo,new THREE.PointsMaterial({color:0xfff2b0,size:.14,transparent:true,opacity:.75,depthWrite:false}));
+var dust=new THREE.Points(dGeo,new THREE.PointsMaterial({map:dotTex,color:0xfff2b0,size:.32,transparent:true,opacity:.8,depthWrite:false}));
 dust.frustumCulled=false;
 scene.add(dust);
 
@@ -313,8 +393,8 @@ function build(type,ek,rng){
 
 /* ---------- efek partikel ---------- */
 var FXCFG={
-  ember:[0xff7a2a,.2,1],rain:[0x6aa5ff,.16,.9],fall:[0x9a8aa8,.22,.9],
-  dust:[0xbfae8f,.15,.7],steam:[0xeeeeee,.35,.5],butterfly:[0xff9fd0,.3,1]
+  ember:[0xff7a2a,.34,1],rain:[0x6aa5ff,.26,.9],fall:[0x9a8aa8,.36,.9],
+  dust:[0xbfae8f,.28,.7],steam:[0xffffff,.75,.45],butterfly:[0xff9fd0,.46,1]
 };
 function makeFx(kind,rng){
   var N=kind==='butterfly'?6:10,pos=new Float32Array(N*3),ph=[],i;
@@ -322,7 +402,7 @@ function makeFx(kind,rng){
   var cfg=FXCFG[kind];
   var geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  var pts=new THREE.Points(geo,new THREE.PointsMaterial({color:cfg[0],size:cfg[1],transparent:true,opacity:cfg[2],depthWrite:false}));
+  var pts=new THREE.Points(geo,new THREE.PointsMaterial({map:dotTex,color:cfg[0],size:cfg[1],transparent:true,opacity:cfg[2],depthWrite:false}));
   pts.frustumCulled=false;
   return{pts:pts,pos:pos,ph:ph,kind:kind,N:N};
 }
