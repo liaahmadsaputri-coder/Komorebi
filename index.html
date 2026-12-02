@@ -16,7 +16,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-syst
 #brand h1 small{font-weight:400;font-size:12px;opacity:.6;margin-left:6px}
 #brand p{margin:2px 0 0;font-size:12px;opacity:.75}
 #brand .cnt{font-weight:600;font-size:13px;margin-top:4px}
-#brand .sub{font-weight:400;font-size:12px;opacity:.8;margin-top:2px}
+#brand .sub{font-weight:400;font-size:12px;opacity:.85;margin-top:2px}
 #streak:empty{display:none}
 #tools{display:flex;gap:8px}
 .round{pointer-events:auto;width:42px;height:42px;border-radius:50%;border:0;font-size:18px;cursor:pointer}
@@ -102,7 +102,7 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
   <div id="emoGrid" class="grid"></div>
   <div class="lbl">3. Catatan (boleh dikosongkan)</div>
   <textarea id="note" maxlength="140" placeholder="Kenapa perasaan ini muncul?"></textarea>
-  <p class="hint">Kalau kamu menulis catatan, bunga akan tumbuh di sekitar pohonmu 🌼 Perasaan senang juga mekar jadi bunga.</p>
+  <p class="hint">Mencatat emosi = check-in hari ini ✅ Hutanmu tumbuh sedikit demi sedikit tiap hari kamu check-in. Catatan membuat bunga mekar di sekitar pohon 🌼</p>
   <button id="doPlant" class="btn primary" disabled>🌱 Tanam</button>
   <button class="btn soft" data-close>Batal</button>
 </div>
@@ -111,6 +111,7 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
   <h2 id="infoTitle"></h2>
   <p id="infoDate" style="opacity:.65;font-size:13px"></p>
   <p id="infoNote"></p>
+  <p id="infoGrow"></p>
   <p id="infoFlower"></p>
   <button id="delTree" class="btn danger">Hapus pohon ini</button>
   <button class="btn soft" data-close>Tutup</button>
@@ -126,6 +127,7 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
   <div id="histChart"></div>
   <div id="histChips"></div>
   <p id="histSum"></p>
+  <p id="histStreak" style="opacity:.85;font-size:13px"></p>
   <div id="histList"></div>
   <p class="hint">Ketuk satu hari untuk melihat isinya. Semua perasaan itu valid 🌿</p>
   <button class="btn soft" data-close>Tutup</button>
@@ -147,6 +149,7 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
 'use strict';
 var KEY='komorebi_forest_v1';
 var DEF_SKY=0xcfe8dc;
+var MAXFX=14;
 
 var TREES={
   pinus:{n:'Pinus',e:'🌲',tint:0x2f7d4a},
@@ -185,9 +188,35 @@ function dayStr(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'
 function dayStart(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate());}
 function hexCss(n){return '#'+('000000'+n.toString(16)).slice(-6);}
 function flowersOf(rec){return(rec.note?3:0)+(rec.emo==='senang'?2:0);}
+function daysBetween(a,b){
+  var pa=a.split('-'),pb=b.split('-');
+  return Math.round((Date.UTC(+pb[0],+pb[1]-1,+pb[2])-Date.UTC(+pa[0],+pa[1]-1,+pa[2]))/86400000);
+}
+function weekKey(s){
+  var p=s.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]);
+  return dayStr(new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7)));
+}
+/* pertumbuhan pohon: makin banyak hari check-in sejak ditanam, makin besar. Tidak pernah mengecil. */
+function growthOf(k){
+  var a=Math.min(1,(k-1)/14),b=Math.min(1,Math.max(0,(k-15)/15));
+  return .55+.5*a+.1*b;
+}
+function stageOf(k){return k>=30?'Rindang':k>=14?'Dewasa':k>=7?'Muda':k>=3?'Tunas':'Bibit';}
 
 /* ---------- data ---------- */
-function emptyState(){return{v:1,nextIdx:0,trees:[],streak:{last:'',n:0},meadow:[]};}
+var DAYRE=/^\d{4}-\d{2}-\d{2}$/;
+function emptyState(){return{v:2,nextIdx:0,trees:[],streak:{last:'',n:0,best:0,rest:''},meadow:[],days:[]};}
+function recomputeStreak(days){
+  var st={last:'',n:0,best:0,rest:''};
+  if(!days.length)return st;
+  var run=1,best=1,i;
+  for(i=1;i<days.length;i++){
+    if(daysBetween(days[i-1],days[i])===1)run++;else run=1;
+    if(run>best)best=run;
+  }
+  st.last=days[days.length-1];st.n=run;st.best=best;
+  return st;
+}
 function clean(s){
   var out=emptyState();
   (s.trees||[]).forEach(function(r){
@@ -203,11 +232,6 @@ function clean(s){
     });
   });
   out.nextIdx=Math.max(+s.nextIdx||0,out.trees.length);
-  var st=s.streak||{};
-  out.streak={
-    last:/^\d{4}-\d{2}-\d{2}$/.test(st.last)?st.last:'',
-    n:Math.max(0,Math.min(9999,Math.floor(+st.n||0)))
-  };
   (s.meadow||[]).forEach(function(m){
     if(!m||!isFinite(+m.x)||!isFinite(+m.z))return;
     out.meadow.push({
@@ -218,6 +242,23 @@ function clean(s){
     });
   });
   if(out.meadow.length>300)out.meadow=out.meadow.slice(-300);
+  /* hari check-in: gabungan data tersimpan + tanggal semua pohon */
+  var dset={};
+  (s.days||[]).forEach(function(d){if(typeof d==='string'&&DAYRE.test(d))dset[d]=1;});
+  out.trees.forEach(function(r){dset[dayStr(new Date(r.date))]=1;});
+  out.days=Object.keys(dset).sort().slice(-800);
+  /* streak: data lama (v1) dihitung ulang dari hari check-in */
+  var st=s.streak;
+  if(+s.v>=2&&st){
+    out.streak={
+      last:DAYRE.test(st.last)?st.last:'',
+      n:Math.max(0,Math.min(9999,Math.floor(+st.n||0))),
+      best:Math.max(0,Math.min(9999,Math.floor(+st.best||0))),
+      rest:DAYRE.test(st.rest)?st.rest:''
+    };
+  }else{
+    out.streak=recomputeStreak(out.days);
+  }
   return out;
 }
 function load(){
@@ -229,17 +270,26 @@ function load(){
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
 var state=load();
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
+
+/* jumlah hari check-in sejak hari tanam (termasuk hari itu) */
+function daysFrom(ds){
+  var a=state.days,lo=0,hi=a.length;
+  while(lo<hi){var mid=(lo+hi)>>1;if(a[mid]<ds)lo=mid+1;else hi=mid;}
+  return Math.max(1,a.length-lo);
+}
 
 /* ---------- scene ---------- */
 var canvas=document.getElementById('c');
 var renderer;
 try{
-  renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});
+  renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true,powerPreference:'high-performance'});
 }catch(e){
   document.body.innerHTML='<p style="padding:30px;font-family:sans-serif">Browser ini belum mendukung 3D (WebGL). Coba buka lewat Chrome ya 🌿</p>';
   return;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+var pr=Math.min(window.devicePixelRatio||1,1.5);
+renderer.setPixelRatio(pr);
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(DEF_SKY);
 scene.fog=new THREE.Fog(DEF_SKY,25,85);
@@ -265,7 +315,7 @@ var dotTex=(function(){
 
 /* tanah: warna bertotol-totol alami */
 (function(){
-  var seg=90,size=260;
+  var seg=60,size=260;
   var geo=new THREE.PlaneGeometry(size,size,seg,seg);
   var p=geo.attributes.position,col=new Float32Array(p.count*3);
   var cDark=new THREE.Color(0x4e8244),cBase=new THREE.Color(0x62964f),
@@ -285,14 +335,14 @@ var dotTex=(function(){
   scene.add(ground);
 })();
 
-/* rumput kecil + batu-batu kecil (hiasan) */
+/* rumput kecil + batu-batu kecil (hiasan, 1 draw call masing-masing) */
 (function(){
   var dm=new THREE.Object3D(),c=new THREE.Color();
   var rr=rngFrom(.4242);
   var blade=new THREE.ConeGeometry(.05,.45,4);
   blade.translate(0,.22,0);
-  var clusters=320,per=3;
-  var tufts=new THREE.InstancedMesh(blade,new THREE.MeshLambertMaterial({flatShading:true}),clusters*per);
+  var clusters=240,per=3;
+  var tufts=new THREE.InstancedMesh(blade,new THREE.MeshLambertMaterial(),clusters*per);
   var greens=[0x4f8a45,0x6aa550,0x86b85a,0x5b9a4c],gi=0;
   for(var i=0;i<clusters;i++){
     var a=rr()*6.283,r=2+Math.sqrt(rr())*46,cx=Math.cos(a)*r,cz=Math.sin(a)*r;
@@ -312,8 +362,8 @@ var dotTex=(function(){
   tufts.frustumCulled=false;
   scene.add(tufts);
 
-  var nRock=36;
-  var rocks=new THREE.InstancedMesh(ico(.3,0),new THREE.MeshLambertMaterial({flatShading:true}),nRock);
+  var nRock=30;
+  var rocks=new THREE.InstancedMesh(ico(.3,0),new THREE.MeshLambertMaterial(),nRock);
   var greys=[0x8c8f88,0x777c76,0xa09f94];
   for(var j=0;j<nRock;j++){
     var ra=rr()*6.283,rd=3+Math.sqrt(rr())*40;
@@ -347,7 +397,7 @@ window.addEventListener('resize',resize);
 resize();
 
 /* debu cahaya (suasana komorebi) */
-var dN=70,dBase=[],dPos=new Float32Array(dN*3);
+var dN=50,dBase=[],dPos=new Float32Array(dN*3);
 for(var di=0;di<dN;di++){
   var da=Math.random()*6.283,dr=Math.random()*26;
   dBase.push([Math.cos(da)*dr,1+Math.random()*4,Math.sin(da)*dr]);
@@ -356,11 +406,49 @@ var dGeo=new THREE.BufferGeometry();
 dGeo.setAttribute('position',new THREE.BufferAttribute(dPos,3));
 var dust=new THREE.Points(dGeo,new THREE.PointsMaterial({map:dotTex,color:0xfff2b0,size:.32,transparent:true,opacity:.8,depthWrite:false}));
 dust.frustumCulled=false;
+dust.raycast=function(){};
 scene.add(dust);
+
+/* ---------- penggabung geometri (1 pohon = 1 draw call) ---------- */
+var treeMat=new THREE.MeshLambertMaterial({vertexColors:true});
+treeMat.userData.keep=true;
+var _v=new THREE.Vector3(),_n=new THREE.Vector3(),_nm=new THREE.Matrix3();
+function collect(obj,parts,pre){
+  obj.updateMatrixWorld(true);
+  obj.traverse(function(o){
+    if(!o.isMesh)return;
+    var m=o.matrixWorld.clone();
+    if(pre)m.premultiply(pre);
+    parts.push({geo:o.geometry,col:o.material.color,m:m});
+  });
+}
+function mergeParts(parts){
+  var pos=[],nor=[],col=[],idx=[],off=0,i,j;
+  for(j=0;j<parts.length;j++){
+    var p=parts[j],g=p.geo,P=g.attributes.position,N=g.attributes.normal,I=g.index,m=p.m,c=p.col;
+    _nm.getNormalMatrix(m);
+    for(i=0;i<P.count;i++){
+      _v.fromBufferAttribute(P,i).applyMatrix4(m);
+      pos.push(_v.x,_v.y,_v.z);
+      _n.fromBufferAttribute(N,i).applyMatrix3(_nm).normalize();
+      nor.push(_n.x,_n.y,_n.z);
+      col.push(c.r,c.g,c.b);
+    }
+    if(I){for(i=0;i<I.count;i++)idx.push(I.getX(i)+off);}
+    else{for(i=0;i<P.count;i++)idx.push(off+i);}
+    off+=P.count;
+  }
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  geo.setIndex(idx);
+  return geo;
+}
 
 /* ---------- bunga ---------- */
 var starGeo=(function(){
-  var sh=new THREE.Shape(),pts=30;
+  var sh=new THREE.Shape(),pts=20;
   for(var i=0;i<pts;i++){
     var a=i/pts*Math.PI*2,r=.12+.07*Math.cos(5*a);
     var x=Math.cos(a)*r,y=Math.sin(a)*r;
@@ -369,20 +457,15 @@ var starGeo=(function(){
   sh.closePath();
   var g=new THREE.ExtrudeGeometry(sh,{depth:.03,bevelEnabled:false});
   g.rotateX(-Math.PI/2);
-  g.userData.keep=true;
   return g;
 })();
-var centerGeo=ico(.055,0);centerGeo.userData.keep=true;
-var stemGeo=cyl(.014,.018,1,5);stemGeo.translate(0,.5,0);stemGeo.userData.keep=true;
-var stemMat=new THREE.MeshLambertMaterial({color:0x5a9a4c,flatShading:true});stemMat.userData.keep=true;
-var centerMat=new THREE.MeshLambertMaterial({color:0xffd34d,flatShading:true});centerMat.userData.keep=true;
+var centerGeo=ico(.055,0);
+var stemGeo=cyl(.014,.018,1,4);stemGeo.translate(0,.5,0);
+var stemMat=new THREE.MeshLambertMaterial({color:0x5a9a4c});
+var centerMat=new THREE.MeshLambertMaterial({color:0xffd34d});
 var petalCache={};
 function petalMat(hex){
-  if(!petalCache[hex]){
-    var m=new THREE.MeshLambertMaterial({color:hex,flatShading:true});
-    m.userData.keep=true;
-    petalCache[hex]=m;
-  }
+  if(!petalCache[hex])petalCache[hex]=new THREE.MeshLambertMaterial({color:hex});
   return petalCache[hex];
 }
 function makeFlower(hex,h,rng){
@@ -397,7 +480,6 @@ function makeFlower(hex,h,rng){
   var ct=new THREE.Mesh(centerGeo,centerMat);
   ct.position.y=h+.04;
   g.add(ct);
-  g.userData.ph=rng()*10;
   return g;
 }
 function meadowSpot(seed){
@@ -405,24 +487,44 @@ function meadowSpot(seed){
   var a=r()*6.283,R=2.5+Math.sqrt(r())*(2+1.7*Math.sqrt(Math.max(state.trees.length,4)));
   return{x:Math.cos(a)*R,z:Math.sin(a)*R};
 }
-function addMeadow(rec,delay){
-  var rng=rngFrom(rec.seed);
-  var f=makeFlower(PAL[Math.floor(rng()*PAL.length)],.35+rng()*.3,rng);
-  f.position.set(rec.x,0,rec.z);
-  f.userData.base=1.3;
-  f.userData.grow=-delay;
-  f.scale.setScalar(.0001);
-  meadow.add(f);
+/* semua bunga padang digabung jadi beberapa mesh saja */
+function rebuildMeadow(){
+  while(meadow.children.length){
+    var o=meadow.children[0];
+    meadow.remove(o);
+    if(o.geometry)o.geometry.dispose();
+  }
+  var parts=[],cnt=0;
+  function flush(){
+    if(!parts.length)return;
+    var m=new THREE.Mesh(mergeParts(parts),treeMat);
+    m.raycast=function(){};
+    meadow.add(m);
+    parts=[];cnt=0;
+  }
+  state.meadow.forEach(function(rec){
+    var rng=rngFrom(rec.seed);
+    var f=makeFlower(PAL[Math.floor(rng()*PAL.length)],.35+rng()*.3,rng);
+    f.position.set(rec.x,0,rec.z);
+    f.scale.setScalar(1.3);
+    collect(f,parts);
+    if(++cnt>=100)flush();
+  });
+  flush();
 }
 
 /* ---------- membangun pohon ---------- */
-function build(type,ek,rng){
+var shadowGeo=new THREE.CircleGeometry(1.2,18);
+var shadowCol=new THREE.Color(0x4a7540);
+var shadowM=new THREE.Matrix4().makeRotationX(-Math.PI/2);
+shadowM.setPosition(0,.02,0);
+
+function build(type,ek,rng,nf,fseed){
   var E=EMO[ek],Tt=TREES[type];
   var root=new THREE.Group(),g=new THREE.Group();
-  root.add(g);
-  var trunkM=new THREE.MeshLambertMaterial({color:mix(E.trunk,type==='bambu'?0x7a9a3e:0x6b4a2f,.35),flatShading:true});
-  var leafM=new THREE.MeshLambertMaterial({color:mix(E.leaf,Tt.tint,.3),flatShading:true});
-  var leafM2=new THREE.MeshLambertMaterial({color:mix(E.leaf2,Tt.tint,.3),flatShading:true});
+  var trunkM=new THREE.MeshLambertMaterial({color:mix(E.trunk,type==='bambu'?0x7a9a3e:0x6b4a2f,.35)});
+  var leafM=new THREE.MeshLambertMaterial({color:mix(E.leaf,Tt.tint,.3)});
+  var leafM2=new THREE.MeshLambertMaterial({color:mix(E.leaf2,Tt.tint,.3)});
   function add(geo,mat,x,y,z){var m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);g.add(m);return m;}
   var topY=3,rad=1,i,k;
 
@@ -493,24 +595,38 @@ function build(type,ek,rng){
   }
   /* duri (marah) */
   if(E.spike){
-    var sm=new THREE.MeshLambertMaterial({color:0x7a1f14,flatShading:true});
+    var sm=new THREE.MeshLambertMaterial({color:0x7a1f14});
     for(i=0;i<8;i++){
       var sa=i/8*6.283+rng()*.4;
       var sp=add(new THREE.ConeGeometry(.12,.6,4),sm,Math.cos(sa)*rad*.95,topY-.9+rng()*.6,Math.sin(sa)*rad*.95);
       sp.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(Math.cos(sa),.4,Math.sin(sa)).normalize());
     }
   }
-  /* bayangan */
-  var sh=new THREE.Mesh(new THREE.CircleGeometry(1.2,18),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.18,depthWrite:false}));
-  sh.rotation.x=-Math.PI/2;sh.position.y=.02;
-  root.add(sh);
 
-  g.rotation.z=E.lean?(rng()<.5?-1:1)*E.lean:0;
-  root.rotation.y=rng()*6.283;
-
+  var lean=E.lean?(rng()<.5?-1:1)*E.lean:0;
+  var ry=rng()*6.283;
   var fx=null;
-  if(E.fx){fx=makeFx(E.fx,rng);root.add(fx.pts);}
-  return{root:root,base:E.sc*(.9+rng()*.2),fx:fx,shake:ek==='kesel'};
+  if(E.fx)fx=makeFx(E.fx,rng);
+  var base=E.sc*(.9+rng()*.2);
+
+  /* gabungkan semua bagian pohon + bayangan + bunga jadi satu mesh */
+  var parts=[];
+  collect(g,parts,new THREE.Matrix4().makeRotationZ(lean));
+  parts.push({geo:shadowGeo,col:shadowCol,m:shadowM});
+  if(nf){
+    var fr2=rngFrom((fseed*7.13)%1||.5);
+    for(i=0;i<nf;i++){
+      var fa=(i/nf)*6.283+fr2()*.8,fd=1.1+fr2()*.9;
+      var fl=makeFlower(PAL[Math.floor(fr2()*PAL.length)],.35+fr2()*.3,fr2);
+      fl.position.set(Math.cos(fa)*fd,0,Math.sin(fa)*fd);
+      fl.scale.setScalar(1.25);
+      collect(fl,parts);
+    }
+  }
+  root.add(new THREE.Mesh(mergeParts(parts),treeMat));
+  root.rotation.y=ry;
+  if(fx){fx.owner=root;root.add(fx.pts);}
+  return{root:root,base:base,fx:fx,shake:ek==='kesel'};
 }
 
 /* ---------- efek partikel ---------- */
@@ -526,7 +642,9 @@ function makeFx(kind,rng){
   geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
   var pts=new THREE.Points(geo,new THREE.PointsMaterial({map:dotTex,color:cfg[0],size:cfg[1],transparent:true,opacity:cfg[2],depthWrite:false}));
   pts.frustumCulled=false;
-  return{pts:pts,pos:pos,ph:ph,kind:kind,N:N};
+  pts.visible=false;
+  pts.raycast=function(){};
+  return{pts:pts,pos:pos,ph:ph,kind:kind,N:N,owner:null};
 }
 function updateFx(f,t){
   var p=f.pos,k=f.kind,i,ph,a,fr,u,x,y,z,r;
@@ -542,25 +660,26 @@ function updateFx(f,t){
   }
   f.pts.geometry.attributes.position.needsUpdate=true;
 }
+/* efek hanya aktif untuk pohon yang dekat kamera (hemat baterai & FPS) */
+function updateNear(){
+  var cp=camera.position,arr=[],i,f,p,dx,dy,dz;
+  for(i=0;i<fxList.length;i++){
+    f=fxList[i];p=f.owner.position;
+    dx=p.x-cp.x;dy=cp.y;dz=p.z-cp.z;
+    arr.push([dx*dx+dy*dy+dz*dz,f]);
+  }
+  arr.sort(function(a,b){return a[0]-b[0];});
+  for(i=0;i<arr.length;i++)arr[i][1].pts.visible=(i<MAXFX&&arr[i][0]<1800);
+}
 
 /* ---------- hutan ---------- */
 function addTree(rec,delay){
   var rng=rngFrom(rec.seed);
-  var o=build(rec.type,rec.emo,rng);
-  var nf=flowersOf(rec);
-  if(nf){
-    var fr=rngFrom((rec.seed*7.13)%1||.5);
-    for(var i=0;i<nf;i++){
-      var a=(i/nf)*6.283+fr()*.8,r=1.1+fr()*.9;
-      var fl=makeFlower(PAL[Math.floor(fr()*PAL.length)],.35+fr()*.3,fr);
-      fl.position.set(Math.cos(a)*r,0,Math.sin(a)*r);
-      fl.scale.setScalar(1.25);
-      o.root.add(fl);
-    }
-  }
+  var o=build(rec.type,rec.emo,rng,flowersOf(rec),rec.seed);
+  var k=daysFrom(dayStr(new Date(rec.date))),gT=growthOf(k);
   o.root.position.set(rec.x,0,rec.z);
   o.root.scale.setScalar(.0001);
-  o.root.userData={rec:rec,base:o.base,grow:-delay,phase:rng()*10,shake:o.shake,fx:o.fx};
+  o.root.userData={rec:rec,base:o.base,grow:-delay,phase:rng()*10,shake:o.shake,fx:o.fx,k:k,gT:gT,gc:gT};
   forest.add(o.root);
   if(o.fx)fxList.push(o.fx);
   return o.root;
@@ -569,16 +688,23 @@ function removeTree(root){
   var fx=root.userData.fx;
   if(fx){var ix=fxList.indexOf(fx);if(ix>-1)fxList.splice(ix,1);}
   root.traverse(function(o){
-    if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose();
+    if(o.geometry)o.geometry.dispose();
     if(o.material&&!o.material.userData.keep)o.material.dispose();
   });
   forest.remove(root);
 }
+function updateGrowth(){
+  for(var i=0;i<forest.children.length;i++){
+    var u=forest.children[i].userData;
+    u.k=daysFrom(dayStr(new Date(u.rec.date)));
+    u.gT=growthOf(u.k);
+  }
+}
 function rebuild(){
   while(forest.children.length)removeTree(forest.children[0]);
-  while(meadow.children.length)meadow.remove(meadow.children[0]);
   state.trees.forEach(function(r,i){addTree(r,Math.min(i*.04,1.5));});
-  state.meadow.forEach(function(m,i){addMeadow(m,.3+Math.min(i*.02,1.2));});
+  rebuildMeadow();
+  updateNear();
   refresh();
 }
 function spot(idx,rng){
@@ -586,28 +712,42 @@ function spot(idx,rng){
   return{x:Math.cos(a)*r+(rng()-.5)*.4,z:Math.sin(a)*r+(rng()-.5)*.4};
 }
 
-/* kunjungan beruntun: tiap hari berturut-turut, tumbuh satu bunga baru */
-function checkVisit(){
+/* ---------- check-in harian & streak ----------
+   Check-in = mencatat emosi (menanam pohon) hari itu.
+   Streak naik kalau check-in di hari berturut-turut.
+   Ada 1 "hari napas" per minggu: bolos sehari, streak tetap lanjut. */
+function doCheckin(){
   var today=dayStr(new Date()),s=state.streak;
-  if(s.last===today)return '';
-  var next='';
-  if(s.last){
-    var p=s.last.split('-');
-    next=dayStr(new Date(+p[0],+p[1]-1,+p[2]+1));
+  if(s.last===today)return{msg:'',flower:false};
+  var msg='',flower=false,gap=s.last?daysBetween(s.last,today):0;
+  if(!s.last){
+    s.n=1;
+    msg='Check-in pertama selesai 🌱 Hutanmu mulai tumbuh.';
+  }else if(gap===1){
+    s.n+=1;flower=true;
+  }else if(gap===2&&s.rest!==weekKey(today)){
+    s.n+=1;s.rest=weekKey(today);flower=true;
+    msg='Kamu istirahat sehari, dan itu nggak apa-apa 🌿 Streak-mu tetap lanjut, hari ke-'+s.n+'.';
+  }else if(gap<0){
+    /* jam HP mundur: hitungan tidak diubah */
+  }else{
+    s.n=1;
+    msg='Selamat datang kembali 🌱 Kita mulai lagi pelan-pelan dari hari ke-1. Hutanmu tetap menunggu.';
   }
-  var msg='';
-  if(s.last&&next===today){
-    s.n+=1;
+  s.last=today;
+  if(s.n>(s.best||0))s.best=s.n;
+  if(state.days.indexOf(today)<0){
+    state.days.push(today);
+    state.days.sort();
+    if(state.days.length>800)state.days=state.days.slice(-800);
+  }
+  if(flower){
     var seed=Math.random(),pos=meadowSpot(seed);
     state.meadow.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),x:pos.x,z:pos.z,seed:seed,date:new Date().toISOString()});
     if(state.meadow.length>300)state.meadow.shift();
-    msg='Hari ke-'+s.n+' berturut-turut kamu kembali 🌼 Satu bunga baru tumbuh di hutanmu.';
-  }else{
-    s.n=1;
+    if(!msg)msg='Hari ke-'+s.n+' berturut-turut 🌼 Hutanmu bertambah besar dan satu bunga baru tumbuh.';
   }
-  s.last=today;
-  save();
-  return msg;
+  return{msg:msg||'Check-in selesai 🌱 Hutanmu bertambah besar hari ini.',flower:flower};
 }
 
 /* ---------- kamera ---------- */
@@ -673,16 +813,18 @@ function pick(x,y){
 
 /* ---------- UI ---------- */
 var $=function(id){return document.getElementById(id);};
-var shade=$('shade'),selT=null,selE=null,selected=null,toastTm;
+var shade=$('shade'),selT=null,selE=null,selected=null,toastTm,sheetOpen=false;
 
 function closeSheets(){
   [].forEach.call(document.querySelectorAll('.sheet'),function(s){s.classList.remove('open');});
   shade.classList.remove('on');
+  sheetOpen=false;
 }
 function openSheet(id){
   closeSheets();
   $(id).classList.add('open');
   shade.classList.add('on');
+  sheetOpen=true;
 }
 shade.onclick=closeSheets;
 [].forEach.call(document.querySelectorAll('[data-close]'),function(b){b.onclick=closeSheets;});
@@ -690,7 +832,7 @@ shade.onclick=closeSheets;
 function toast(msg){
   var t=$('toast');t.textContent=msg;t.classList.add('on');
   clearTimeout(toastTm);
-  toastTm=setTimeout(function(){t.classList.remove('on');},3200);
+  toastTm=setTimeout(function(){t.classList.remove('on');},3800);
 }
 
 function buildGrid(el,obj,onSel){
@@ -727,9 +869,13 @@ $('doPlant').onclick=function(){
     date:new Date().toISOString(),
     seed:seed,x:pos.x,z:pos.z
   };
+  var ci=doCheckin();
   state.trees.push(rec);
   save();
   addTree(rec,0);
+  updateGrowth();
+  if(ci.flower)rebuildMeadow();
+  updateNear();
   goal.set(rec.x,1,rec.z);
   if(cam.r>16)cam.r=12;
   [].forEach.call(document.querySelectorAll('.opt.sel'),function(o){o.classList.remove('sel');});
@@ -738,7 +884,7 @@ $('doPlant').onclick=function(){
   $('doPlant').disabled=true;
   refresh();
   closeSheets();
-  toast(flowersOf(rec)?'Pohon ditanam 🌱 Bunga mulai tumbuh di sekitarnya 🌼':'Pohon ditanam 🌱 Semua perasaanmu punya tempat di sini.');
+  toast(ci.msg||(flowersOf(rec)?'Pohon ditanam 🌱 Bunga mulai tumbuh di sekitarnya 🌼':'Pohon ditanam 🌱 Semua perasaanmu punya tempat di sini.'));
 };
 
 function showInfo(root){
@@ -748,6 +894,8 @@ function showInfo(root){
   var d=new Date(rec.date);
   $('infoDate').textContent=d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})+' · '+d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
   $('infoNote').textContent=rec.note?rec.note:'(tanpa catatan)';
+  var k=root.userData.k||1;
+  $('infoGrow').textContent='🌱 Tahap '+stageOf(k)+' · sudah tumbuh lewat '+k+' hari check-in';
   var nf=flowersOf(rec);
   $('infoFlower').textContent=nf?'🌼 '+nf+' bunga tumbuh di sekitar pohon ini':'';
   goal.set(rec.x,1,rec.z);
@@ -760,7 +908,7 @@ $('delTree').onclick=function(){
   removeTree(selected);
   state.trees=state.trees.filter(function(r){return r.id!==id;});
   selected=null;
-  save();refresh();closeSheets();
+  save();updateNear();refresh();closeSheets();
 };
 
 /* ---------- riwayat emosi per minggu ---------- */
@@ -860,6 +1008,7 @@ function renderHist(){
     if(pt)sum+=' Minggu sebelumnya: '+pt+' pohon.';
   }
   $('histSum').textContent=sum;
+  $('histStreak').textContent=state.days.length?'✨ Streak terbaik: '+(state.streak.best||0)+' hari · Total hari check-in: '+state.days.length:'';
 
   var ls=$('histList');ls.innerHTML='';
   if(selDay>=0){
@@ -923,19 +1072,23 @@ $('importFile').onchange=function(e){
 $('clearBtn').onclick=function(){
   if(!state.trees.length&&!state.meadow.length)return;
   if(!confirm('Hapus semua pohon dan bunga? Ini tidak bisa dibatalkan.'))return;
-  var st=state.streak;
+  var st=state.streak,dy=state.days;
   state=emptyState();
   state.streak=st;
+  state.days=dy;
   save();rebuild();closeSheets();goal.set(0,1,0);
 };
 
-/* tampilan jumlah + suasana langit */
+/* tampilan jumlah + status check-in + suasana langit */
 var skyT=new THREE.Color(DEF_SKY);
 function refresh(){
   var n=state.trees.length,cnt={},k,fl=state.meadow.length;
   state.trees.forEach(function(r){fl+=flowersOf(r);});
   $('count').textContent='🌳 '+n+' pohon'+(fl?' · 🌼 '+fl+' bunga':'');
-  $('streak').textContent=state.streak.n>=2?'✨ Hari ke-'+state.streak.n+' berturut-turut':'';
+  var done=state.streak.last===dayStr(new Date());
+  $('streak').textContent=done
+    ?'✅ Check-in hari ini selesai'+(state.streak.n>=2?' · ✨ Hari ke-'+state.streak.n:'')
+    :'🌱 Catat emosimu untuk check-in hari ini';
   $('empty').style.display=n?'none':'block';
   state.trees.forEach(function(r){cnt[r.emo]=(cnt[r.emo]||0)+1;});
   var box=$('chips');box.innerHTML='';
@@ -951,32 +1104,34 @@ function refresh(){
   }
   skyT.set(best?EMO[best].sky:DEF_SKY);
 }
+document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh();});
 
 /* ---------- loop ---------- */
-var clock=new THREE.Clock(),T=0;
+var clock=new THREE.Clock(),T=0,frm=0,sk=0,skipAcc=0,fAcc=0,fN=0;
 function loop(){
   requestAnimationFrame(loop);
-  var dt=Math.min(clock.getDelta(),.05);
+  skipAcc+=clock.getDelta();
+  /* saat panel terbuka, render separuh frame saja */
+  if(sheetOpen&&(++sk&1))return;
+  var dt=Math.min(skipAcc,.05);
+  skipAcc=0;
   T+=dt;
-  forest.children.forEach(function(r){
-    var u=r.userData;
-    if(u.grow<1){
-      u.grow+=dt*1.3;
-      r.scale.setScalar(Math.max(.0001,u.base*easeOutBack(clamp(u.grow,0,1))));
-    }
+  var i,r,u,f,diff,anim;
+  for(i=0;i<forest.children.length;i++){
+    r=forest.children[i];u=r.userData;
+    diff=Math.abs(u.gT-u.gc);
+    anim=u.grow<1||diff>.0005;
+    if(u.grow<1)u.grow+=dt*1.3;
+    if(diff>.0005)u.gc+=(u.gT-u.gc)*Math.min(1,dt*1.5);else u.gc=u.gT;
+    if(anim)r.scale.setScalar(Math.max(.0001,u.base*u.gc*easeOutBack(clamp(u.grow,0,1))));
     r.rotation.z=Math.sin(T*.9+u.phase)*.012+(u.shake?Math.sin(T*28+u.phase)*.018:0);
     r.rotation.x=Math.cos(T*.7+u.phase)*.008;
-  });
-  meadow.children.forEach(function(f){
-    var u=f.userData;
-    if(u.grow<1){
-      u.grow+=dt*1.2;
-      f.scale.setScalar(Math.max(.0001,u.base*easeOutBack(clamp(u.grow,0,1))));
-    }
-    f.rotation.z=Math.sin(T*1.2+u.ph)*.07;
-  });
-  fxList.forEach(function(f){updateFx(f,T);});
-  for(var i=0;i<dN;i++){
+  }
+  for(i=0;i<fxList.length;i++){
+    f=fxList[i];
+    if(f.pts.visible)updateFx(f,T);
+  }
+  for(i=0;i<dN;i++){
     var b=dBase[i];
     dPos[i*3]=b[0]+Math.sin(T*.3+i)*.5;
     dPos[i*3+1]=b[1]+Math.sin(T*.5+i*1.7)*.4;
@@ -986,13 +1141,25 @@ function loop(){
   scene.background.lerp(skyT,.03);
   scene.fog.color.copy(scene.background);
   updateCam();
+  if((frm++%20)===0)updateNear();
   renderer.render(scene,camera);
+
+  /* resolusi otomatis turun kalau HP terasa berat */
+  if(T>3&&!sheetOpen){
+    fAcc+=dt;fN++;
+    if(fN>=90){
+      if(fAcc/fN>.034&&pr>1){
+        pr=Math.max(1,pr-.25);
+        renderer.setPixelRatio(pr);
+        resize();
+      }
+      fAcc=0;fN=0;
+    }
+  }
 }
 
-var visitMsg=checkVisit();
 rebuild();
 loop();
-if(visitMsg)setTimeout(function(){toast(visitMsg);},900);
 })();
 </script>
 </body>
