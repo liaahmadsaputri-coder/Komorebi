@@ -17,7 +17,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-syst
 #brand p{margin:2px 0 0;font-size:12px;opacity:.75}
 #brand .cnt{font-weight:600;font-size:13px;margin-top:4px}
 #brand .sub{font-weight:400;font-size:12px;opacity:.85;margin-top:2px}
-#streak:empty{display:none}
+#streak:empty,#mood:empty{display:none}
 #tools{display:flex;gap:8px}
 .round{pointer-events:auto;width:42px;height:42px;border-radius:50%;border:0;font-size:18px;cursor:pointer}
 #bottom{position:fixed;left:0;right:0;bottom:0;padding:0 14px max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;z-index:2}
@@ -74,6 +74,7 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
     <p>Semua perasaanmu punya tempat di sini 🌿</p>
     <div class="cnt" id="count">🌳 0 pohon</div>
     <div class="sub" id="streak"></div>
+    <div class="sub" id="mood"></div>
   </div>
   <div id="tools">
     <button class="round glass" id="centerBtn" title="Pusatkan hutan">🎯</button>
@@ -129,7 +130,7 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
   <p id="histSum"></p>
   <p id="histStreak" style="opacity:.85;font-size:13px"></p>
   <div id="histList"></div>
-  <p class="hint">Ketuk satu hari untuk melihat isinya. Semua perasaan itu valid 🌿</p>
+  <p class="hint">Ketuk satu hari untuk melihat isinya. Suasana hutan mengikuti perasaanmu 3 hari terakhir, dan kembali cerah kalau kamu belum mencatat. Semua perasaan itu valid 🌿</p>
   <button class="btn soft" data-close>Tutup</button>
 </div>
 
@@ -160,14 +161,44 @@ var TREES={
   willow:{n:'Willow',e:'🌿',tint:0x7fbf7a}
 };
 var EMO={
-  marah:{n:'Marah',e:'🔥',leaf:0xe8452c,leaf2:0xff9a3c,trunk:0x5a2a20,sc:1,droop:0,lean:0,fx:'ember',spike:1,sky:0xf2b8a0},
-  sedih:{n:'Sedih',e:'💧',leaf:0x7fa6d6,leaf2:0xa9c4e8,trunk:0x4a5568,sc:1,droop:1,lean:0,fx:'rain',sky:0x9fb4c9},
-  kecewa:{n:'Kecewa',e:'🍂',leaf:0x8e7fa3,leaf2:0x6e6a78,trunk:0x4b4453,sc:.9,droop:.5,lean:0,fx:'fall',sky:0xb7aec0},
-  cape:{n:'Capek',e:'🥱',leaf:0x9aa08a,leaf2:0x7d8270,trunk:0x6b6458,sc:.75,droop:.3,lean:.28,fx:'dust',sky:0xc8c4b4},
-  kesel:{n:'Kesel',e:'😤',leaf:0xc9cf4a,leaf2:0xa3b83a,trunk:0x5d4a2e,sc:1,droop:0,lean:0,fx:'steam',sky:0xe0dfa0},
-  senang:{n:'Senang',e:'😊',leaf:0x5fcf6a,leaf2:0xffd84a,trunk:0x7a5230,sc:1.1,droop:0,lean:0,fx:'butterfly',sky:0xbfe8f7}
+  marah:{n:'Marah',e:'🔥',leaf:0xe8452c,leaf2:0xff9a3c,trunk:0x5a2a20,sc:1,droop:0,lean:0,fx:'ember',spike:1},
+  sedih:{n:'Sedih',e:'💧',leaf:0x7fa6d6,leaf2:0xa9c4e8,trunk:0x4a5568,sc:1,droop:1,lean:0,fx:'rain'},
+  kecewa:{n:'Kecewa',e:'🍂',leaf:0x8e7fa3,leaf2:0x6e6a78,trunk:0x4b4453,sc:.9,droop:.5,lean:0,fx:'fall'},
+  cape:{n:'Capek',e:'🥱',leaf:0x9aa08a,leaf2:0x7d8270,trunk:0x6b6458,sc:.75,droop:.3,lean:.28,fx:'dust'},
+  kesel:{n:'Kesel',e:'😤',leaf:0xc9cf4a,leaf2:0xa3b83a,trunk:0x5d4a2e,sc:1,droop:0,lean:0,fx:'steam'},
+  senang:{n:'Senang',e:'😊',leaf:0x5fcf6a,leaf2:0xffd84a,trunk:0x7a5230,sc:1.1,droop:0,lean:0,fx:'butterfly'}
 };
 var PAL=[0xff8fb3,0xffd166,0xffffff,0xc79bff,0xff9f7a,0x8fd3ff];
+
+/* ---------- suasana hutan (lingkungan) per emosi ----------
+   sky/sunCol: warna langit & cahaya, fogN/fogF: jarak kabut, hemi/sun: terang cahaya,
+   sway: kuat goyangan pohon (angin), rain/leaf/ember: jumlah hujan/daun jatuh/bara,
+   spark: terang debu cahaya komorebi */
+var NUM=['fogN','fogF','hemi','sun','sway','rain','leaf','ember','spark'];
+var ENVN={sky:DEF_SKY,sunCol:0xfff1c9,fogN:25,fogF:85,hemi:.65,sun:.6,sway:1,rain:0,leaf:0,ember:0,spark:.8};
+var ENV={
+  marah:{sky:0xf2b8a0,sunCol:0xff9a5a,fogN:22,fogF:80,hemi:.6,sun:.75,sway:1.2,rain:0,leaf:0,ember:1,spark:.6},
+  sedih:{sky:0x9fb4c9,sunCol:0xc9d6e6,fogN:14,fogF:62,hemi:.5,sun:.3,sway:1,rain:1,leaf:0,ember:0,spark:.25},
+  kecewa:{sky:0xb7aec0,sunCol:0xdad2e4,fogN:10,fogF:50,hemi:.52,sun:.35,sway:1.1,rain:0,leaf:1,ember:0,spark:.3},
+  cape:{sky:0xc8c4b4,sunCol:0xf0e6c8,fogN:14,fogF:58,hemi:.5,sun:.4,sway:.6,rain:0,leaf:0,ember:0,spark:.35},
+  kesel:{sky:0xe0dfa0,sunCol:0xfff0a0,fogN:22,fogF:80,hemi:.65,sun:.65,sway:3.5,rain:0,leaf:.5,ember:0,spark:.5},
+  senang:{sky:0xbfe8f7,sunCol:0xfff6d0,fogN:30,fogF:105,hemi:.72,sun:.8,sway:1,rain:0,leaf:0,ember:0,spark:1.3}
+};
+var MOODTXT={
+  netral:'🌿 Cerah tenang',
+  marah:'🌇 Senja hangat',
+  sedih:'🌧️ Gerimis lembut',
+  kecewa:'🌫️ Kabut tipis',
+  cape:'🌥️ Langit teduh yang tenang',
+  kesel:'🍃 Angin berhembus kencang',
+  senang:'☀️ Cerah dengan cahaya komorebi'
+};
+function cloneEnv(e){
+  var o={sky:new THREE.Color(e.sky),sunCol:new THREE.Color(e.sunCol)},i;
+  for(i=0;i<NUM.length;i++)o[NUM[i]]=e[NUM[i]];
+  return o;
+}
+var envCur=cloneEnv(ENVN),envTgt=cloneEnv(ENVN);
 
 /* ---------- util ---------- */
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
@@ -242,12 +273,10 @@ function clean(s){
     });
   });
   if(out.meadow.length>300)out.meadow=out.meadow.slice(-300);
-  /* hari check-in: gabungan data tersimpan + tanggal semua pohon */
   var dset={};
   (s.days||[]).forEach(function(d){if(typeof d==='string'&&DAYRE.test(d))dset[d]=1;});
   out.trees.forEach(function(r){dset[dayStr(new Date(r.date))]=1;});
   out.days=Object.keys(dset).sort().slice(-800);
-  /* streak: data lama (v1) dihitung ulang dari hari check-in */
   var st=s.streak;
   if(+s.v>=2&&st){
     out.streak={
@@ -272,7 +301,6 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
 var state=load();
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 
-/* jumlah hari check-in sejak hari tanam (termasuk hari itu) */
 function daysFrom(ds){
   var a=state.days,lo=0,hi=a.length;
   while(lo<hi){var mid=(lo+hi)>>1;if(a[mid]<ds)lo=mid+1;else hi=mid;}
@@ -294,10 +322,12 @@ var scene=new THREE.Scene();
 scene.background=new THREE.Color(DEF_SKY);
 scene.fog=new THREE.Fog(DEF_SKY,25,85);
 var camera=new THREE.PerspectiveCamera(50,1,.1,250);
-scene.add(new THREE.HemisphereLight(0xffffff,0x6b8f6b,.65));
+var hemi=new THREE.HemisphereLight(0xffffff,0x6b8f6b,.65);
+scene.add(hemi);
 var sun=new THREE.DirectionalLight(0xfff1c9,.6);
 sun.position.set(8,14,6);
 scene.add(sun);
+var noop=function(){};
 
 /* tekstur titik bulat & lembut untuk semua partikel */
 var dotTex=(function(){
@@ -406,8 +436,142 @@ var dGeo=new THREE.BufferGeometry();
 dGeo.setAttribute('position',new THREE.BufferAttribute(dPos,3));
 var dust=new THREE.Points(dGeo,new THREE.PointsMaterial({map:dotTex,color:0xfff2b0,size:.32,transparent:true,opacity:.8,depthWrite:false}));
 dust.frustumCulled=false;
-dust.raycast=function(){};
+dust.raycast=noop;
 scene.add(dust);
+
+/* ---------- cuaca global (mengikuti suasana hutan) ---------- */
+var RN=140,rainPos=new Float32Array(RN*6),rOx=[],rOz=[],rY=[],rSp=[],ri;
+for(ri=0;ri<RN;ri++){
+  rOx.push((Math.random()-.5)*44);
+  rOz.push((Math.random()-.5)*44);
+  rY.push(Math.random()*14);
+  rSp.push(12+Math.random()*6);
+}
+var rainGeo=new THREE.BufferGeometry();
+rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));
+var rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:0xd6e6f7,transparent:true,opacity:0,depthWrite:false}));
+rain.frustumCulled=false;rain.visible=false;rain.raycast=noop;
+scene.add(rain);
+
+function makeSky(N,color,size,spread,hMax){
+  var pos=new Float32Array(N*3),ox=[],oz=[],y=[],sp=[],ph=[],i;
+  for(i=0;i<N;i++){
+    ox.push((Math.random()-.5)*spread);
+    oz.push((Math.random()-.5)*spread);
+    y.push(Math.random()*hMax);
+    sp.push(.5+Math.random()*.7);
+    ph.push(Math.random()*10);
+  }
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  var pts=new THREE.Points(geo,new THREE.PointsMaterial({map:dotTex,color:color,size:size,transparent:true,opacity:0,depthWrite:false}));
+  pts.frustumCulled=false;pts.visible=false;pts.raycast=noop;
+  scene.add(pts);
+  return{pts:pts,pos:pos,ox:ox,oz:oz,y:y,sp:sp,ph:ph,N:N,h:hMax};
+}
+var leaves=makeSky(60,0x9a8aa8,.4,40,9);
+var embers=makeSky(40,0xff8a3a,.32,32,7);
+
+var tgt=new THREE.Vector3(0,1,0),goal=new THREE.Vector3(0,1,0);
+
+function updateWeather(dt,T){
+  var e=envCur,i,b,x,s;
+  /* hujan */
+  if(e.rain>.03){
+    rain.visible=true;
+    rain.material.opacity=.5*clamp(e.rain,0,1);
+    for(i=0;i<RN;i++){
+      rY[i]-=rSp[i]*dt;
+      if(rY[i]<0)rY[i]+=14;
+      x=tgt.x+rOx[i];
+      b=i*6;
+      rainPos[b]=x;rainPos[b+1]=rY[i];rainPos[b+2]=tgt.z+rOz[i];
+      rainPos[b+3]=x+.1;rainPos[b+4]=rY[i]+.8;rainPos[b+5]=tgt.z+rOz[i];
+    }
+    rainGeo.attributes.position.needsUpdate=true;
+  }else rain.visible=false;
+  /* daun berguguran (kecewa) / daun tertiup angin (kesel) */
+  if(e.leaf>.03){
+    leaves.pts.visible=true;
+    leaves.pts.material.opacity=.9*clamp(e.leaf,0,1);
+    var drift=(e.sway>1.5)?(e.sway-1)*.5:0;
+    for(i=0;i<leaves.N;i++){
+      leaves.y[i]-=leaves.sp[i]*.9*dt;
+      if(leaves.y[i]<0)leaves.y[i]+=leaves.h;
+      s=leaves.ph[i];
+      leaves.pos[i*3]=tgt.x+leaves.ox[i]+Math.sin(T*.8+s)*.9+Math.sin(T*1.3+s)*drift;
+      leaves.pos[i*3+1]=leaves.y[i];
+      leaves.pos[i*3+2]=tgt.z+leaves.oz[i]+Math.cos(T*.6+s)*.6;
+    }
+    leaves.pts.geometry.attributes.position.needsUpdate=true;
+  }else leaves.pts.visible=false;
+  /* bara yang melayang naik (marah) */
+  if(e.ember>.03){
+    embers.pts.visible=true;
+    embers.pts.material.opacity=.9*clamp(e.ember,0,1);
+    for(i=0;i<embers.N;i++){
+      embers.y[i]+=embers.sp[i]*.9*dt;
+      if(embers.y[i]>embers.h)embers.y[i]-=embers.h;
+      s=embers.ph[i];
+      embers.pos[i*3]=tgt.x+embers.ox[i]+Math.sin(T*1.5+s)*.25;
+      embers.pos[i*3+1]=embers.y[i];
+      embers.pos[i*3+2]=tgt.z+embers.oz[i]+Math.cos(T*1.2+s)*.25;
+    }
+    embers.pts.geometry.attributes.position.needsUpdate=true;
+  }else embers.pts.visible=false;
+}
+
+/* langit, kabut, cahaya berubah pelan-pelan menuju suasana target */
+function updateEnv(dt){
+  var k=1-Math.exp(-dt*.5),e=envCur,t=envTgt,i,p;
+  e.sky.lerp(t.sky,k);
+  e.sunCol.lerp(t.sunCol,k);
+  for(i=0;i<NUM.length;i++){p=NUM[i];e[p]+=(t[p]-e[p])*k;}
+  scene.background.copy(e.sky);
+  scene.fog.color.copy(e.sky);
+  scene.fog.near=e.fogN;
+  scene.fog.far=e.fogF;
+  hemi.intensity=e.hemi;
+  sun.intensity=e.sun;
+  sun.color.copy(e.sunCol);
+  dust.material.opacity=clamp(e.spark,.12,1);
+  dust.material.size=.24+.12*e.spark;
+}
+
+/* suasana dihitung dari perasaan 3 hari terakhir (yang terbaru paling berpengaruh) */
+function computeEnv(){
+  var now=Date.now(),w={},tot=0,k;
+  state.trees.forEach(function(r){
+    var age=Math.max(0,(now-new Date(r.date).getTime())/86400000);
+    if(age>3)return;
+    var wt=Math.exp(-age/1.2);
+    w[r.emo]=(w[r.emo]||0)+wt;
+    tot+=wt;
+  });
+  var s=tot>0?1-Math.exp(-tot/1.5):0;
+  var out=cloneEnv(ENVN),dom=null,dw=0;
+  if(tot>0){
+    var aSky=new THREE.Color(0,0,0),aSun=new THREE.Color(0,0,0),avg={},c=new THREE.Color(),i;
+    for(i=0;i<NUM.length;i++)avg[NUM[i]]=0;
+    for(k in w){
+      var f=w[k]/tot,E=ENV[k];
+      c.setHex(E.sky);aSky.r+=c.r*f;aSky.g+=c.g*f;aSky.b+=c.b*f;
+      c.setHex(E.sunCol);aSun.r+=c.r*f;aSun.g+=c.g*f;aSun.b+=c.b*f;
+      for(i=0;i<NUM.length;i++)avg[NUM[i]]+=E[NUM[i]]*f;
+      if(w[k]>dw){dw=w[k];dom=k;}
+    }
+    out.sky.lerp(aSky,s);
+    out.sunCol.lerp(aSun,s);
+    for(i=0;i<NUM.length;i++)out[NUM[i]]=ENVN[NUM[i]]*(1-s)+avg[NUM[i]]*s;
+  }
+  return{env:out,dom:dom,s:s};
+}
+function applyMood(instant){
+  var m=computeEnv();
+  envTgt=m.env;
+  if(instant)envCur=cloneEnv(m.env);
+  $('mood').textContent='Suasana hutan: '+((m.dom&&m.s>=.3)?MOODTXT[m.dom]:MOODTXT.netral);
+}
 
 /* ---------- penggabung geometri (1 pohon = 1 draw call) ---------- */
 var treeMat=new THREE.MeshLambertMaterial({vertexColors:true});
@@ -487,7 +651,6 @@ function meadowSpot(seed){
   var a=r()*6.283,R=2.5+Math.sqrt(r())*(2+1.7*Math.sqrt(Math.max(state.trees.length,4)));
   return{x:Math.cos(a)*R,z:Math.sin(a)*R};
 }
-/* semua bunga padang digabung jadi beberapa mesh saja */
 function rebuildMeadow(){
   while(meadow.children.length){
     var o=meadow.children[0];
@@ -498,7 +661,7 @@ function rebuildMeadow(){
   function flush(){
     if(!parts.length)return;
     var m=new THREE.Mesh(mergeParts(parts),treeMat);
-    m.raycast=function(){};
+    m.raycast=noop;
     meadow.add(m);
     parts=[];cnt=0;
   }
@@ -586,14 +749,12 @@ function build(type,ek,rng,nf,fseed){
     topY=3;rad=1.2;
   }
 
-  /* daun menjuntai (sedih / kecewa / capek) */
   var n=Math.round(E.droop*10);
   for(i=0;i<n;i++){
     var aa=rng()*6.283,r2=rad*(.5+.4*rng());
     var c=add(new THREE.ConeGeometry(.07,1.1,4),leafM2,Math.cos(aa)*r2,topY-1,Math.sin(aa)*r2);
     c.rotation.x=Math.PI;
   }
-  /* duri (marah) */
   if(E.spike){
     var sm=new THREE.MeshLambertMaterial({color:0x7a1f14});
     for(i=0;i<8;i++){
@@ -609,7 +770,6 @@ function build(type,ek,rng,nf,fseed){
   if(E.fx)fx=makeFx(E.fx,rng);
   var base=E.sc*(.9+rng()*.2);
 
-  /* gabungkan semua bagian pohon + bayangan + bunga jadi satu mesh */
   var parts=[];
   collect(g,parts,new THREE.Matrix4().makeRotationZ(lean));
   parts.push({geo:shadowGeo,col:shadowCol,m:shadowM});
@@ -629,7 +789,7 @@ function build(type,ek,rng,nf,fseed){
   return{root:root,base:base,fx:fx,shake:ek==='kesel'};
 }
 
-/* ---------- efek partikel ---------- */
+/* ---------- efek partikel per pohon ---------- */
 var FXCFG={
   ember:[0xff7a2a,.34,1],rain:[0x6aa5ff,.26,.9],fall:[0x9a8aa8,.36,.9],
   dust:[0xbfae8f,.28,.7],steam:[0xffffff,.75,.45],butterfly:[0xff9fd0,.46,1]
@@ -643,7 +803,7 @@ function makeFx(kind,rng){
   var pts=new THREE.Points(geo,new THREE.PointsMaterial({map:dotTex,color:cfg[0],size:cfg[1],transparent:true,opacity:cfg[2],depthWrite:false}));
   pts.frustumCulled=false;
   pts.visible=false;
-  pts.raycast=function(){};
+  pts.raycast=noop;
   return{pts:pts,pos:pos,ph:ph,kind:kind,N:N,owner:null};
 }
 function updateFx(f,t){
@@ -660,7 +820,6 @@ function updateFx(f,t){
   }
   f.pts.geometry.attributes.position.needsUpdate=true;
 }
-/* efek hanya aktif untuk pohon yang dekat kamera (hemat baterai & FPS) */
 function updateNear(){
   var cp=camera.position,arr=[],i,f,p,dx,dy,dz;
   for(i=0;i<fxList.length;i++){
@@ -752,7 +911,6 @@ function doCheckin(){
 
 /* ---------- kamera ---------- */
 var cam={theta:.6,elev:.55,r:11};
-var tgt=new THREE.Vector3(0,1,0),goal=new THREE.Vector3(0,1,0);
 function updateCam(){
   tgt.lerp(goal,.06);
   camera.position.set(
@@ -883,6 +1041,7 @@ $('doPlant').onclick=function(){
   $('note').value='';
   $('doPlant').disabled=true;
   refresh();
+  applyMood(false);
   closeSheets();
   toast(ci.msg||(flowersOf(rec)?'Pohon ditanam 🌱 Bunga mulai tumbuh di sekitarnya 🌼':'Pohon ditanam 🌱 Semua perasaanmu punya tempat di sini.'));
 };
@@ -908,7 +1067,7 @@ $('delTree').onclick=function(){
   removeTree(selected);
   state.trees=state.trees.filter(function(r){return r.id!==id;});
   selected=null;
-  save();updateNear();refresh();closeSheets();
+  save();updateNear();refresh();applyMood(false);closeSheets();
 };
 
 /* ---------- riwayat emosi per minggu ---------- */
@@ -1061,7 +1220,7 @@ $('importFile').onchange=function(e){
       var data=clean(JSON.parse(rd.result));
       if(!data.trees.length){alert('File cadangan ini kosong atau tidak cocok.');return;}
       if(state.trees.length&&!confirm('Hutan sekarang akan diganti dengan hutan dari cadangan. Lanjut?'))return;
-      state=data;save();rebuild();closeSheets();
+      state=data;save();rebuild();applyMood(false);closeSheets();
       goal.set(0,1,0);
       toast('Hutanmu berhasil dipulihkan 🌳');
     }catch(err){alert('File cadangan tidak bisa dibaca.');}
@@ -1076,11 +1235,10 @@ $('clearBtn').onclick=function(){
   state=emptyState();
   state.streak=st;
   state.days=dy;
-  save();rebuild();closeSheets();goal.set(0,1,0);
+  save();rebuild();applyMood(false);closeSheets();goal.set(0,1,0);
 };
 
-/* tampilan jumlah + status check-in + suasana langit */
-var skyT=new THREE.Color(DEF_SKY);
+/* tampilan jumlah + status check-in */
 function refresh(){
   var n=state.trees.length,cnt={},k,fl=state.meadow.length;
   state.trees.forEach(function(r){fl+=flowersOf(r);});
@@ -1092,31 +1250,30 @@ function refresh(){
   $('empty').style.display=n?'none':'block';
   state.trees.forEach(function(r){cnt[r.emo]=(cnt[r.emo]||0)+1;});
   var box=$('chips');box.innerHTML='';
-  var best=null,bn=0;
   for(k in EMO){
     if(cnt[k]){
       var c=document.createElement('span');
       c.className='chip glass';
       c.textContent=EMO[k].e+' '+cnt[k];
       box.appendChild(c);
-      if(cnt[k]>bn){bn=cnt[k];best=k;}
     }
   }
-  skyT.set(best?EMO[best].sky:DEF_SKY);
 }
-document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh();});
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden){refresh();applyMood(false);}
+});
+setInterval(function(){applyMood(false);},300000);
 
 /* ---------- loop ---------- */
 var clock=new THREE.Clock(),T=0,frm=0,sk=0,skipAcc=0,fAcc=0,fN=0;
 function loop(){
   requestAnimationFrame(loop);
   skipAcc+=clock.getDelta();
-  /* saat panel terbuka, render separuh frame saja */
   if(sheetOpen&&(++sk&1))return;
   var dt=Math.min(skipAcc,.05);
   skipAcc=0;
   T+=dt;
-  var i,r,u,f,diff,anim;
+  var i,r,u,f,diff,anim,sw=envCur.sway;
   for(i=0;i<forest.children.length;i++){
     r=forest.children[i];u=r.userData;
     diff=Math.abs(u.gT-u.gc);
@@ -1124,8 +1281,8 @@ function loop(){
     if(u.grow<1)u.grow+=dt*1.3;
     if(diff>.0005)u.gc+=(u.gT-u.gc)*Math.min(1,dt*1.5);else u.gc=u.gT;
     if(anim)r.scale.setScalar(Math.max(.0001,u.base*u.gc*easeOutBack(clamp(u.grow,0,1))));
-    r.rotation.z=Math.sin(T*.9+u.phase)*.012+(u.shake?Math.sin(T*28+u.phase)*.018:0);
-    r.rotation.x=Math.cos(T*.7+u.phase)*.008;
+    r.rotation.z=Math.sin(T*.9+u.phase)*.012*sw+(u.shake?Math.sin(T*28+u.phase)*.018:0);
+    r.rotation.x=Math.cos(T*.7+u.phase)*.008*sw;
   }
   for(i=0;i<fxList.length;i++){
     f=fxList[i];
@@ -1138,13 +1295,12 @@ function loop(){
     dPos[i*3+2]=b[2]+Math.cos(T*.25+i)*.5;
   }
   dGeo.attributes.position.needsUpdate=true;
-  scene.background.lerp(skyT,.03);
-  scene.fog.color.copy(scene.background);
+  updateEnv(dt);
   updateCam();
+  updateWeather(dt,T);
   if((frm++%20)===0)updateNear();
   renderer.render(scene,camera);
 
-  /* resolusi otomatis turun kalau HP terasa berat */
   if(T>3&&!sheetOpen){
     fAcc+=dt;fN++;
     if(fN>=90){
@@ -1159,6 +1315,7 @@ function loop(){
 }
 
 rebuild();
+applyMood(true);
 loop();
 })();
 </script>
