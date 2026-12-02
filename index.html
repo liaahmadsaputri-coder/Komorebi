@@ -11,22 +11,21 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-syst
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .glass{background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.6);box-shadow:0 6px 24px rgba(40,70,50,.15)}
 #top{position:fixed;top:0;left:0;right:0;padding:max(12px,env(safe-area-inset-top)) 14px 0;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:2}
-#brand{padding:8px 14px;border-radius:16px}
-#brand h1{margin:0;font-size:20px;letter-spacing:.5px}
+#brand{padding:8px 14px;border-radius:16px;pointer-events:auto;cursor:pointer}
+#brand h1{margin:0;font-size:19px;letter-spacing:.5px}
 #brand h1 small{font-weight:400;font-size:12px;opacity:.6;margin-left:6px}
-#brand p{margin:2px 0 0;font-size:12px;opacity:.75}
-#brand .cnt{font-weight:600;font-size:13px;margin-top:4px}
+#brand .cnt{font-weight:600;font-size:13px;margin-top:3px}
 #brand .sub{font-weight:400;font-size:12px;opacity:.85;margin-top:2px}
-#streak:empty,#mood:empty{display:none}
+#brand.min .sub{display:none}
 #tools{display:flex;gap:8px}
 .round{pointer-events:auto;width:42px;height:42px;border-radius:50%;border:0;font-size:18px;cursor:pointer}
 #bottom{position:fixed;left:0;right:0;bottom:0;padding:0 14px max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;z-index:2}
 #chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .chip{padding:4px 10px;border-radius:999px;font-size:13px}
 #actions{display:flex;gap:10px;align-items:center}
-#histBtn{width:50px;height:50px;font-size:20px}
-#plantBtn{pointer-events:auto;border:0;border-radius:999px;padding:14px 30px;font-size:16px;font-weight:600;color:#fff;background:linear-gradient(135deg,#4caf6e,#2f8f5a);box-shadow:0 8px 20px rgba(47,143,90,.4);cursor:pointer}
-#empty{position:fixed;left:0;right:0;top:42%;text-align:center;padding:0 34px;font-size:14px;opacity:.85;pointer-events:none;z-index:1}
+#histBtn,#camBtn{width:50px;height:50px;font-size:20px}
+#plantBtn{pointer-events:auto;border:0;border-radius:999px;padding:14px 26px;font-size:16px;font-weight:600;color:#fff;background:linear-gradient(135deg,#4caf6e,#2f8f5a);box-shadow:0 8px 20px rgba(47,143,90,.4);cursor:pointer}
+#empty{position:fixed;left:0;right:0;top:42%;text-align:center;padding:0 34px;font-size:14px;opacity:.85;pointer-events:none;z-index:1;line-height:1.5}
 #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);padding:10px 16px;border-radius:14px;font-size:13px;opacity:0;transition:opacity .4s;pointer-events:none;z-index:20;text-align:center;max-width:86%}
 #toast.on{opacity:1}
 #shade{position:fixed;inset:0;background:rgba(20,40,30,.3);opacity:0;pointer-events:none;transition:opacity .25s;z-index:9}
@@ -63,6 +62,25 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
 .hc{display:inline-block;padding:4px 10px;border-radius:999px;font-size:13px;background:#eef5f0;margin:3px 4px 0 0}
 .it{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:12px;background:#f4f8f5;margin-top:6px;cursor:pointer;font-size:13px;line-height:1.4}
 .it b{font-size:22px;font-weight:400}
+
+/* mode foto & rekam */
+#frame,#photoBar,#wm,#recExit{display:none}
+body.photo #top,body.photo #bottom,body.photo #empty,body.rec #top,body.rec #bottom,body.rec #empty{display:none}
+body.photo #frame{display:block}
+body.photo #photoBar{display:block}
+body.photo #toast{bottom:auto;top:16px}
+body.rec #wm{display:block}
+body.rec #recExit{display:flex}
+#frame{position:fixed;z-index:3;border:2px solid rgba(255,255,255,.9);border-radius:6px;box-shadow:0 0 0 3000px rgba(15,30,20,.42);pointer-events:none}
+#photoBar{position:fixed;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));z-index:6;padding:10px;border-radius:18px}
+#fmtRow{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
+.fmt{padding:5px 14px;border-radius:999px;background:rgba(255,255,255,.7);font-size:13px;font-weight:600;cursor:pointer;user-select:none}
+.fmt.sel{background:#2f8f5a;color:#fff}
+.prow{display:flex;gap:6px;margin-top:6px}
+.pb{flex:1;border:0;border-radius:12px;padding:10px 6px;font-size:13px;font-weight:600;background:#e6efe8;color:#24392b;cursor:pointer}
+.pb.main{background:#2f8f5a;color:#fff}
+#wm{position:fixed;left:0;right:0;bottom:max(26px,env(safe-area-inset-bottom));text-align:center;font-size:13px;letter-spacing:.5px;color:rgba(255,255,255,.9);text-shadow:0 1px 6px rgba(0,0,0,.35);pointer-events:none;z-index:3}
+#recExit{position:fixed;top:max(12px,env(safe-area-inset-top));right:14px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.55);color:#24392b;font-size:15px;align-items:center;justify-content:center;opacity:.3;z-index:6;cursor:pointer}
 </style>
 </head>
 <body>
@@ -71,7 +89,6 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
 <div id="top">
   <div id="brand" class="glass">
     <h1>Komorebi<small>木漏れ日</small></h1>
-    <p>Semua perasaanmu punya tempat di sini 🌿</p>
     <div class="cnt" id="count">🌳 0 pohon</div>
     <div class="sub" id="streak"></div>
     <div class="sub" id="mood"></div>
@@ -82,15 +99,36 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
   </div>
 </div>
 
-<div id="empty">Hutanmu masih kosong.<br>Tanam pohon pertamamu kapan pun kamu siap 🌱</div>
+<div id="empty">Hutanmu masih kosong.<br>Semua perasaanmu punya tempat di sini 🌿<br>Tanam pohon pertamamu kapan pun kamu siap 🌱</div>
 
 <div id="bottom">
   <div id="chips"></div>
   <div id="actions">
     <button class="round glass" id="histBtn" title="Riwayat emosi">📊</button>
     <button id="plantBtn">🌱 Tanam pohon</button>
+    <button class="round glass" id="camBtn" title="Mode konten">📸</button>
   </div>
 </div>
+
+<div id="frame"></div>
+<div id="photoBar" class="glass">
+  <div id="fmtRow">
+    <span class="fmt sel" data-r="0.5625">9:16</span>
+    <span class="fmt" data-r="0.8">4:5</span>
+    <span class="fmt" data-r="1">1:1</span>
+  </div>
+  <div class="prow">
+    <button id="autoBtn" class="pb">🎯 Pas otomatis</button>
+    <button id="capOpt" class="pb">🔤 Tulisan: ON</button>
+  </div>
+  <div class="prow">
+    <button id="saveBtn" class="pb main">💾 Simpan</button>
+    <button id="shareBtn" class="pb">📤 Bagikan</button>
+    <button id="exitPhoto" class="pb">✕ Selesai</button>
+  </div>
+</div>
+<div id="wm">Komorebi · 木漏れ日</div>
+<button id="recExit" title="Keluar mode rekam">✕</button>
 
 <div id="toast" class="glass"></div>
 <div id="shade"></div>
@@ -130,7 +168,16 @@ textarea{width:100%;border-radius:12px;border:1px solid #c7d8cc;padding:10px;fon
   <p id="histSum"></p>
   <p id="histStreak" style="opacity:.85;font-size:13px"></p>
   <div id="histList"></div>
-  <p class="hint">Ketuk satu hari untuk melihat isinya. Suasana hutan mengikuti perasaanmu 3 hari terakhir, dan kembali cerah kalau kamu belum mencatat. Semua perasaan itu valid 🌿</p>
+  <p class="hint">Ketuk satu hari untuk melihat isinya. Langit mengikuti perasaan yang paling dominan dalam 3 hari terakhir, dan emosi terbaru ikut memengaruhi sebentar. Semua perasaan itu valid 🌿</p>
+  <button class="btn soft" data-close>Tutup</button>
+</div>
+
+<div id="camSheet" class="sheet">
+  <h2>Mode konten 🎬</h2>
+  <p>Semua tombol disembunyikan supaya hutanmu bersih untuk difoto atau direkam.</p>
+  <button id="photoBtn" class="btn primary">📸 Mode foto (simpan gambar)</button>
+  <button id="recBtn" class="btn soft">🎥 Mode rekam (kamera berputar pelan)</button>
+  <p class="hint">Mode rekam: nyalakan screen recorder HP dulu, lalu mulai. Ketuk ✕ kecil di pojok kanan atas untuk keluar.</p>
   <button class="btn soft" data-close>Tutup</button>
 </div>
 
@@ -170,10 +217,7 @@ var EMO={
 };
 var PAL=[0xff8fb3,0xffd166,0xffffff,0xc79bff,0xff9f7a,0x8fd3ff];
 
-/* ---------- suasana hutan (lingkungan) per emosi ----------
-   sky/sunCol: warna langit & cahaya, fogN/fogF: jarak kabut, hemi/sun: terang cahaya,
-   sway: kuat goyangan pohon (angin), rain/leaf/ember: jumlah hujan/daun jatuh/bara,
-   spark: terang debu cahaya komorebi */
+/* ---------- suasana hutan (lingkungan) per emosi ---------- */
 var NUM=['fogN','fogF','hemi','sun','sway','rain','leaf','ember','spark'];
 var ENVN={sky:DEF_SKY,sunCol:0xfff1c9,fogN:25,fogF:85,hemi:.65,sun:.6,sway:1,rain:0,leaf:0,ember:0,spark:.8};
 var ENV={
@@ -189,7 +233,7 @@ var MOODTXT={
   marah:'🌇 Senja hangat',
   sedih:'🌧️ Gerimis lembut',
   kecewa:'🌫️ Kabut tipis',
-  cape:'🌥️ Langit teduh yang tenang',
+  cape:'🌥️ Langit teduh tenang',
   kesel:'🍃 Angin berhembus kencang',
   senang:'☀️ Cerah dengan cahaya komorebi'
 };
@@ -227,7 +271,6 @@ function weekKey(s){
   var p=s.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]);
   return dayStr(new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7)));
 }
-/* pertumbuhan pohon: makin banyak hari check-in sejak ditanam, makin besar. Tidak pernah mengecil. */
 function growthOf(k){
   var a=Math.min(1,(k-1)/14),b=Math.min(1,Math.max(0,(k-15)/15));
   return .55+.5*a+.1*b;
@@ -306,6 +349,11 @@ function daysFrom(ds){
   while(lo<hi){var mid=(lo+hi)>>1;if(a[mid]<ds)lo=mid+1;else hi=mid;}
   return Math.max(1,a.length-lo);
 }
+function forestStats(){
+  var fl=state.meadow.length;
+  state.trees.forEach(function(r){fl+=flowersOf(r);});
+  return{n:state.trees.length,fl:fl,done:state.streak.last===dayStr(new Date()),streak:state.streak.n};
+}
 
 /* ---------- scene ---------- */
 var canvas=document.getElementById('c');
@@ -328,8 +376,8 @@ var sun=new THREE.DirectionalLight(0xfff1c9,.6);
 sun.position.set(8,14,6);
 scene.add(sun);
 var noop=function(){};
+var mode='';
 
-/* tekstur titik bulat & lembut untuk semua partikel */
 var dotTex=(function(){
   var cv=document.createElement('canvas');
   cv.width=cv.height=64;
@@ -343,7 +391,7 @@ var dotTex=(function(){
   return new THREE.CanvasTexture(cv);
 })();
 
-/* tanah: warna bertotol-totol alami */
+/* tanah */
 (function(){
   var seg=60,size=260;
   var geo=new THREE.PlaneGeometry(size,size,seg,seg);
@@ -365,21 +413,21 @@ var dotTex=(function(){
   scene.add(ground);
 })();
 
-/* rumput kecil + batu-batu kecil (hiasan, 1 draw call masing-masing) */
+/* rumput kecil (lebih pendek & lebih terang) + batu-batu kecil */
 (function(){
   var dm=new THREE.Object3D(),c=new THREE.Color();
   var rr=rngFrom(.4242);
-  var blade=new THREE.ConeGeometry(.05,.45,4);
-  blade.translate(0,.22,0);
-  var clusters=240,per=3;
+  var blade=new THREE.ConeGeometry(.035,.34,4);
+  blade.translate(0,.17,0);
+  var clusters=260,per=3;
   var tufts=new THREE.InstancedMesh(blade,new THREE.MeshLambertMaterial(),clusters*per);
-  var greens=[0x4f8a45,0x6aa550,0x86b85a,0x5b9a4c],gi=0;
+  var greens=[0x78ad55,0x86b85a,0x93c262,0x6fa84f],gi=0;
   for(var i=0;i<clusters;i++){
     var a=rr()*6.283,r=2+Math.sqrt(rr())*46,cx=Math.cos(a)*r,cz=Math.sin(a)*r;
     for(var k=0;k<per;k++){
       dm.position.set(cx+(rr()-.5)*.28,0,cz+(rr()-.5)*.28);
-      dm.rotation.set((rr()-.5)*.7,rr()*6.283,(rr()-.5)*.7);
-      dm.scale.set(1,.7+rr()*.9,1);
+      dm.rotation.set((rr()-.5)*.6,rr()*6.283,(rr()-.5)*.6);
+      dm.scale.set(1,.6+rr()*.7,1);
       dm.updateMatrix();
       tufts.setMatrixAt(gi,dm.matrix);
       c.setHex(greens[Math.floor(rr()*greens.length)]);
@@ -422,6 +470,7 @@ function resize(){
   renderer.setSize(w,h,false);
   camera.aspect=w/h;
   camera.updateProjectionMatrix();
+  if(mode==='photo')positionFrame();
 }
 window.addEventListener('resize',resize);
 resize();
@@ -439,7 +488,7 @@ dust.frustumCulled=false;
 dust.raycast=noop;
 scene.add(dust);
 
-/* ---------- cuaca global (mengikuti suasana hutan) ---------- */
+/* ---------- cuaca global ---------- */
 var RN=140,rainPos=new Float32Array(RN*6),rOx=[],rOz=[],rY=[],rSp=[],ri;
 for(ri=0;ri<RN;ri++){
   rOx.push((Math.random()-.5)*44);
@@ -476,7 +525,6 @@ var tgt=new THREE.Vector3(0,1,0),goal=new THREE.Vector3(0,1,0);
 
 function updateWeather(dt,T){
   var e=envCur,i,b,x,s;
-  /* hujan */
   if(e.rain>.03){
     rain.visible=true;
     rain.material.opacity=.5*clamp(e.rain,0,1);
@@ -490,7 +538,6 @@ function updateWeather(dt,T){
     }
     rainGeo.attributes.position.needsUpdate=true;
   }else rain.visible=false;
-  /* daun berguguran (kecewa) / daun tertiup angin (kesel) */
   if(e.leaf>.03){
     leaves.pts.visible=true;
     leaves.pts.material.opacity=.9*clamp(e.leaf,0,1);
@@ -505,7 +552,6 @@ function updateWeather(dt,T){
     }
     leaves.pts.geometry.attributes.position.needsUpdate=true;
   }else leaves.pts.visible=false;
-  /* bara yang melayang naik (marah) */
   if(e.ember>.03){
     embers.pts.visible=true;
     embers.pts.material.opacity=.9*clamp(e.ember,0,1);
@@ -521,7 +567,6 @@ function updateWeather(dt,T){
   }else embers.pts.visible=false;
 }
 
-/* langit, kabut, cahaya berubah pelan-pelan menuju suasana target */
 function updateEnv(dt){
   var k=1-Math.exp(-dt*.5),e=envCur,t=envTgt,i,p;
   e.sky.lerp(t.sky,k);
@@ -538,39 +583,51 @@ function updateEnv(dt){
   dust.material.size=.24+.12*e.spark;
 }
 
-/* suasana dihitung dari perasaan 3 hari terakhir (yang terbaru paling berpengaruh) */
+/* Suasana = SATU emosi pemenang (tidak dicampur rata, supaya langit tidak keruh).
+   Skor tiap emosi = jumlah pohon 3 hari terakhir (yang baru lebih berat).
+   Emosi terakhir dapat bonus yang hilang pelan-pelan (sekitar 5 jam).
+   Kalau emosi kedua nyaris sama kuat, cukup 25% sentuhan warnanya. */
 function computeEnv(){
-  var now=Date.now(),w={},tot=0,k;
+  var now=Date.now(),w={},tot=0,latest=null,lt=0,k;
   state.trees.forEach(function(r){
-    var age=Math.max(0,(now-new Date(r.date).getTime())/86400000);
+    var t=new Date(r.date).getTime(),age=Math.max(0,(now-t)/86400000);
+    if(t>lt){lt=t;latest=r;}
     if(age>3)return;
     var wt=Math.exp(-age/1.2);
     w[r.emo]=(w[r.emo]||0)+wt;
     tot+=wt;
   });
-  var s=tot>0?1-Math.exp(-tot/1.5):0;
-  var out=cloneEnv(ENVN),dom=null,dw=0;
-  if(tot>0){
-    var aSky=new THREE.Color(0,0,0),aSun=new THREE.Color(0,0,0),avg={},c=new THREE.Color(),i;
-    for(i=0;i<NUM.length;i++)avg[NUM[i]]=0;
-    for(k in w){
-      var f=w[k]/tot,E=ENV[k];
-      c.setHex(E.sky);aSky.r+=c.r*f;aSky.g+=c.g*f;aSky.b+=c.b*f;
-      c.setHex(E.sunCol);aSun.r+=c.r*f;aSun.g+=c.g*f;aSun.b+=c.b*f;
-      for(i=0;i<NUM.length;i++)avg[NUM[i]]+=E[NUM[i]]*f;
-      if(w[k]>dw){dw=w[k];dom=k;}
+  if(latest){
+    var ah=Math.max(0,(now-lt)/3600000);
+    if(ah<30){
+      var bonus=2*Math.exp(-ah/5)+.001;
+      w[latest.emo]=(w[latest.emo]||0)+bonus;
+      tot+=bonus;
     }
-    out.sky.lerp(aSky,s);
-    out.sunCol.lerp(aSun,s);
-    for(i=0;i<NUM.length;i++)out[NUM[i]]=ENVN[NUM[i]]*(1-s)+avg[NUM[i]]*s;
   }
-  return{env:out,dom:dom,s:s};
+  var out=cloneEnv(ENVN),top=null,sec=null,w1=0,w2=0,s=0;
+  for(k in w){
+    if(w[k]>w1){sec=top;w2=w1;top=k;w1=w[k];}
+    else if(w[k]>w2){sec=k;w2=w[k];}
+  }
+  if(top){
+    s=1-Math.exp(-tot/1.2);
+    var m=(sec&&w2>=.7*w1)?.25:0;
+    var A=ENV[top],B=sec?ENV[sec]:A,i,c1=new THREE.Color(),c2=new THREE.Color();
+    c1.setHex(A.sky);c2.setHex(B.sky);c1.lerp(c2,m);out.sky.lerp(c1,s);
+    c1.setHex(A.sunCol);c2.setHex(B.sunCol);c1.lerp(c2,m);out.sunCol.lerp(c1,s);
+    for(i=0;i<NUM.length;i++){
+      var p=NUM[i];
+      out[p]=ENVN[p]*(1-s)+(A[p]*(1-m)+B[p]*m)*s;
+    }
+  }
+  return{env:out,dom:top,s:s};
 }
 function applyMood(instant){
   var m=computeEnv();
   envTgt=m.env;
   if(instant)envCur=cloneEnv(m.env);
-  $('mood').textContent='Suasana hutan: '+((m.dom&&m.s>=.3)?MOODTXT[m.dom]:MOODTXT.netral);
+  $('mood').textContent=(m.dom&&m.s>=.3)?MOODTXT[m.dom]:MOODTXT.netral;
 }
 
 /* ---------- penggabung geometri (1 pohon = 1 draw call) ---------- */
@@ -871,10 +928,7 @@ function spot(idx,rng){
   return{x:Math.cos(a)*r+(rng()-.5)*.4,z:Math.sin(a)*r+(rng()-.5)*.4};
 }
 
-/* ---------- check-in harian & streak ----------
-   Check-in = mencatat emosi (menanam pohon) hari itu.
-   Streak naik kalau check-in di hari berturut-turut.
-   Ada 1 "hari napas" per minggu: bolos sehari, streak tetap lanjut. */
+/* ---------- check-in harian & streak ---------- */
 function doCheckin(){
   var today=dayStr(new Date()),s=state.streak;
   if(s.last===today)return{msg:'',flower:false};
@@ -920,6 +974,24 @@ function updateCam(){
   );
   camera.lookAt(tgt);
 }
+/* kamera otomatis pas memuat hutan */
+function autoFrame(){
+  var n=state.trees.length,i,t;
+  cam.elev=.42;
+  if(!n){goal.set(0,1.2,0);cam.r=14;return;}
+  var sx=0,sz=0;
+  for(i=0;i<n;i++){sx+=state.trees[i].x;sz+=state.trees[i].z;}
+  var cx=sx/n,cz=sz/n,rmax=0;
+  for(i=0;i<n;i++){
+    t=state.trees[i];
+    rmax=Math.max(rmax,Math.hypot(t.x-cx,t.z-cz));
+  }
+  var Rf=Math.max(3,rmax*.85+1);
+  var aspect=window.innerWidth/window.innerHeight;
+  var tn=Math.tan(25*Math.PI/180)*Math.min(aspect,1.2);
+  cam.r=clamp((Rf+1)/tn*.95,9,60);
+  goal.set(cx,1.2,cz);
+}
 var ptrs={},down=null;
 canvas.addEventListener('pointerdown',function(e){
   try{canvas.setPointerCapture(e.pointerId);}catch(x){}
@@ -947,7 +1019,7 @@ function endPtr(e){
   if(!ptrs[e.pointerId])return;
   delete ptrs[e.pointerId];
   if(Object.keys(ptrs).length===0&&down){
-    if(e.type==='pointerup'&&!down.moved&&Date.now()-down.t<500)pick(e.clientX,e.clientY);
+    if(e.type==='pointerup'&&!down.moved&&Date.now()-down.t<500&&mode==='')pick(e.clientX,e.clientY);
     down=null;
   }
 }
@@ -993,6 +1065,8 @@ function toast(msg){
   toastTm=setTimeout(function(){t.classList.remove('on');},3800);
 }
 
+$('brand').onclick=function(){this.classList.toggle('min');};
+
 function buildGrid(el,obj,onSel){
   Object.keys(obj).forEach(function(k){
     var d=document.createElement('div');
@@ -1012,6 +1086,7 @@ buildGrid($('emoGrid'),EMO,function(k){selE=k;});
 
 $('plantBtn').onclick=function(){openSheet('plantSheet');};
 $('menuBtn').onclick=function(){openSheet('menuSheet');};
+$('camBtn').onclick=function(){openSheet('camSheet');};
 $('centerBtn').onclick=function(){
   goal.set(0,1,0);
   cam.r=Math.max(10,5+Math.sqrt(state.trees.length)*1.8);
@@ -1199,6 +1274,136 @@ $('histBtn').onclick=function(){wkOff=0;selDay=-1;renderHist();openSheet('histSh
 $('wkPrev').onclick=function(){if(wkOff>earliestOff()){wkOff--;selDay=-1;renderHist();}};
 $('wkNext').onclick=function(){if(wkOff<0){wkOff++;selDay=-1;renderHist();}};
 
+/* ---------- mode foto & rekam ---------- */
+var photoRatio=9/16,photoCaption=true;
+function frameRect(){
+  var vw=window.innerWidth,vh=window.innerHeight;
+  var barH=$('photoBar').offsetHeight+12,topM=16;
+  var availH=vh-barH-topM-10,availW=vw*.94;
+  var w=availW,h=w/photoRatio;
+  if(h>availH){h=availH;w=h*photoRatio;}
+  return{x:(vw-w)/2,y:topM+(availH-h)/2,w:w,h:h};
+}
+function positionFrame(){
+  var r=frameRect(),f=$('frame');
+  f.style.left=r.x+'px';f.style.top=r.y+'px';
+  f.style.width=r.w+'px';f.style.height=r.h+'px';
+}
+function enterPhoto(){
+  closeSheets();
+  mode='photo';
+  document.body.className='photo';
+  autoFrame();
+  positionFrame();
+  toast('Atur posisi hutan di dalam bingkai, lalu tekan Simpan 📸');
+}
+function enterRec(){
+  closeSheets();
+  mode='rec';
+  document.body.className='rec';
+  autoFrame();
+}
+function exitMode(){
+  mode='';
+  document.body.className='';
+}
+$('photoBtn').onclick=enterPhoto;
+$('recBtn').onclick=enterRec;
+$('exitPhoto').onclick=exitMode;
+$('recExit').onclick=exitMode;
+$('autoBtn').onclick=function(){autoFrame();};
+$('capOpt').onclick=function(){
+  photoCaption=!photoCaption;
+  this.textContent='🔤 Tulisan: '+(photoCaption?'ON':'OFF');
+};
+[].forEach.call(document.querySelectorAll('.fmt'),function(el){
+  el.onclick=function(){
+    [].forEach.call(document.querySelectorAll('.fmt'),function(x){x.classList.remove('sel');});
+    el.classList.add('sel');
+    photoRatio=parseFloat(el.getAttribute('data-r'));
+    positionFrame();
+  };
+});
+if(!navigator.share)$('shareBtn').style.display='none';
+
+function roundRectPath(cx,x,y,w,h,r){
+  cx.beginPath();
+  cx.moveTo(x+r,y);
+  cx.arcTo(x+w,y,x+w,y+h,r);
+  cx.arcTo(x+w,y+h,x,y+h,r);
+  cx.arcTo(x,y+h,x,y,r);
+  cx.arcTo(x,y,x+w,y,r);
+  cx.closePath();
+}
+function drawCaption(cx,w,h){
+  var st=forestStats(),s=w/1080;
+  var t1='Komorebi · 木漏れ日';
+  var t2='🌳 '+st.n+' pohon'+(st.fl?' · 🌼 '+st.fl+' bunga':'')+((st.done&&st.streak>=2)?' · ✨ hari ke-'+st.streak:'');
+  var f1=Math.round(50*s),f2=Math.round(34*s);
+  var fam='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+  cx.textAlign='center';cx.textBaseline='middle';
+  cx.font='700 '+f1+'px '+fam;
+  var w1=cx.measureText(t1).width;
+  cx.font='500 '+f2+'px '+fam;
+  var w2=cx.measureText(t2).width;
+  var bw=Math.max(w1,w2)+80*s,bh=f1+f2+60*s,bx=(w-bw)/2,by=h-bh-70*s;
+  roundRectPath(cx,bx,by,bw,bh,28*s);
+  cx.fillStyle='rgba(255,255,255,.8)';
+  cx.fill();
+  cx.fillStyle='#24392b';
+  cx.font='700 '+f1+'px '+fam;
+  cx.fillText(t1,w/2,by+bh*.38);
+  cx.font='500 '+f2+'px '+fam;
+  cx.globalAlpha=.85;
+  cx.fillText(t2,w/2,by+bh*.74);
+  cx.globalAlpha=1;
+}
+/* ambil gambar beresolusi tinggi hanya dari area bingkai */
+function capture(cb){
+  var r=frameRect(),vw=window.innerWidth,vh=window.innerHeight;
+  var hi=Math.min(3,Math.max(pr,1080/r.w));
+  renderer.setPixelRatio(hi);
+  renderer.setSize(vw,vh,false);
+  renderer.render(scene,camera);
+  var sx=Math.round(r.x*hi),sy=Math.round(r.y*hi),sw=Math.round(r.w*hi),sh=Math.round(r.h*hi);
+  var out=document.createElement('canvas');
+  out.width=sw;out.height=sh;
+  var cx=out.getContext('2d');
+  cx.drawImage(canvas,sx,sy,sw,sh,0,0,sw,sh);
+  renderer.setPixelRatio(pr);
+  renderer.setSize(vw,vh,false);
+  if(photoCaption)drawCaption(cx,sw,sh);
+  out.toBlob(cb,'image/png');
+}
+function downloadBlob(b){
+  var url=URL.createObjectURL(b),a=document.createElement('a');
+  a.href=url;
+  a.download='komorebi-'+new Date().toISOString().slice(0,10)+'.png';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url);},4000);
+}
+$('saveBtn').onclick=function(){
+  capture(function(b){
+    if(!b){toast('Gambar gagal dibuat, coba lagi ya');return;}
+    downloadBlob(b);
+    toast('Gambar disimpan 📸 Cek galeri atau folder unduhan HP-mu');
+  });
+};
+$('shareBtn').onclick=function(){
+  capture(function(b){
+    if(!b){toast('Gambar gagal dibuat, coba lagi ya');return;}
+    try{
+      var f=new File([b],'komorebi.png',{type:'image/png'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})){
+        navigator.share({files:[f],title:'Komorebi'}).catch(function(){});
+        return;
+      }
+    }catch(e){}
+    downloadBlob(b);
+    toast('Berbagi belum didukung, gambar disimpan 💾');
+  });
+};
+
 /* cadangan */
 $('exportBtn').onclick=function(){
   var blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
@@ -1238,16 +1443,14 @@ $('clearBtn').onclick=function(){
   save();rebuild();applyMood(false);closeSheets();goal.set(0,1,0);
 };
 
-/* tampilan jumlah + status check-in */
+/* tampilan jumlah + status check-in (ringkas) */
 function refresh(){
-  var n=state.trees.length,cnt={},k,fl=state.meadow.length;
-  state.trees.forEach(function(r){fl+=flowersOf(r);});
-  $('count').textContent='🌳 '+n+' pohon'+(fl?' · 🌼 '+fl+' bunga':'');
-  var done=state.streak.last===dayStr(new Date());
-  $('streak').textContent=done
-    ?'✅ Check-in hari ini selesai'+(state.streak.n>=2?' · ✨ Hari ke-'+state.streak.n:'')
-    :'🌱 Catat emosimu untuk check-in hari ini';
-  $('empty').style.display=n?'none':'block';
+  var st=forestStats(),cnt={},k;
+  $('count').textContent='🌳 '+st.n+' pohon'+(st.fl?' · 🌼 '+st.fl+' bunga':'');
+  $('streak').textContent=st.done
+    ?'✅ Check-in selesai'+(st.streak>=2?' · ✨ Hari ke-'+st.streak:'')
+    :'🌱 Catat emosi untuk check-in';
+  $('empty').style.display=st.n?'none':'block';
   state.trees.forEach(function(r){cnt[r.emo]=(cnt[r.emo]||0)+1;});
   var box=$('chips');box.innerHTML='';
   for(k in EMO){
@@ -1274,6 +1477,10 @@ function loop(){
   skipAcc=0;
   T+=dt;
   var i,r,u,f,diff,anim,sw=envCur.sway;
+  if(mode==='rec'){
+    cam.theta+=dt*.12;
+    cam.elev=.42+Math.sin(T*.25)*.05;
+  }
   for(i=0;i<forest.children.length;i++){
     r=forest.children[i];u=r.userData;
     diff=Math.abs(u.gT-u.gc);
